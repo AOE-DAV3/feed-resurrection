@@ -78,11 +78,8 @@
   <!-- 5. The video -->
   <section id="video">
     <h2>Watch the extension work (40 seconds)</h2>
-    <video id="demo-video" controls muted playsinline preload="metadata" width="960">
-      <source src="demo-video.mp4" type="video/mp4">
-      <track kind="captions" src="demo-captions.vtt" srclang="en" label="English" default>
-    </video>
-    <div id="video-fallback" class="fallback" hidden>
+    <div id="video-slot" data-src="demo-video.mp4" data-captions="demo-captions.vtt"></div>
+    <div id="video-fallback" class="fallback">
       <p><strong>The video isn't available yet. Here is what it shows:</strong></p>
       <ol>
         <li>Install: load the extension in Chrome or Edge.</li>

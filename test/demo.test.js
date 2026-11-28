@@ -70,3 +70,20 @@ test('cut features are absent everywhere in the product', async () => {
     assert.ok(!/duplicate|coming soon|ad detection|read[- ]rate/i.test(text), `${f} mentions a cut feature`);
   }
 });
+
+test('no <video> element ships in the page; it is only added by script when the file exists', async () => {
+  const html = await readFile(new URL('../demo/index.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../demo/demo.js', import.meta.url), 'utf8');
+  assert.ok(!/<video/i.test(html), 'static <video> would show "Unable to play media" when the file is missing');
+  assert.match(html, /id="video-fallback"[^>]*>/);
+  assert.ok(!/id="video-fallback"[^>]*hidden/.test(html), 'fallback list must be visible by default');
+  assert.match(js, /method: 'HEAD'/);
+  assert.match(js, /createElement|el\('video'/);
+});
+
+test('repo root index.html sends visitors to demo/', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /http-equiv="refresh" content="0; url=demo\/"/);
+  assert.match(html, /location\.replace\('demo\/'/);
+  assert.match(html, /<a href="demo\/">/);
+});

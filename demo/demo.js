@@ -162,12 +162,21 @@ async function loadStory() {
 
 // ---- video ----------------------------------------------------------------------------------
 
-function wireVideo() {
-  const v = $('demo-video');
-  const fallback = () => { v.hidden = true; $('video-fallback').hidden = false; };
-  v.querySelector('source').addEventListener('error', fallback);
-  v.addEventListener('error', fallback);
-  setTimeout(() => { if (v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) fallback(); }, 2500);
+// No <video> element exists in the page. It is added only when the file is really there,
+// so a missing file never produces a broken player. The written list stays as the fallback.
+async function wireVideo() {
+  const slot = $('video-slot');
+  try {
+    const res = await fetch(slot.dataset.src, { method: 'HEAD', cache: 'no-cache' });
+    if (!res.ok || !/^video\//i.test(res.headers.get('content-type') || '')) return;
+  } catch {
+    return;
+  }
+  const v = el('video', { id: 'demo-video', controls: true, muted: true, playsinline: true, preload: 'metadata', width: '960' },
+    el('source', { src: slot.dataset.src, type: 'video/mp4' }),
+    el('track', { kind: 'captions', src: slot.dataset.captions, srclang: 'en', label: 'English', default: true }));
+  slot.append(v);
+  $('video-fallback').hidden = true;
 }
 
 // ---- go -------------------------------------------------------------------------------------
