@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feed Resurrection settings</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    main { max-width: 720px; margin: 0 auto; padding: 24px 18px 60px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 18px 0; }
+    h1 { margin: 0 0 4px; } h2 { margin: 0 0 8px; font-size: 18px; }
+    .code { font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; background: var(--bg); border: 1px dashed var(--line); padding: 10px; border-radius: 6px; user-select: all; }
+    .warn { color: var(--warn); }
+    label { display: block; margin: 8px 0 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Settings</h1>
+  <p class="muted">Feed Resurrection fetches feeds directly from each site. There is no account, server or tracking.</p>
+
+  <section id="sync">
+    <h2>Private sync</h2>
+    <p>Your feed list and read/unread state follow you between computers, <strong>end-to-end encrypted</strong>. The key is made on this device and held only by your own devices. Google stores ciphertext it cannot read, and we never see your data at all. The one cost: when you add a new device, you transfer the key once with a pairing code.</p>
+    <p><label><input id="sync-on" type="checkbox"> Sync this device</label></p>
+    <p id="sync-status" role="status"></p>
+    <div class="row"><button id="sync-now" type="button">Sync now</button></div>
+
+    <h3>Add another computer</h3>
+    <p>On this device, show the pairing code. On the new device, open these settings and paste it under "Use a pairing code". You only do this once per device.</p>
+    <div class="row"><button id="show-code" type="button">Show my pairing code</button></div>
+    <div id="code-box" hidden>
+      <div id="code" class="code"></div>
+      <p class="warn">Anyone with this code can read your synced data. Type it only into your own devices, and don't share or save it anywhere public.</p>
+    </div>
+
+    <h3>Use a pairing code</h3>
+    <p class="muted">This replaces the key on this device with the one from your other computer, then pulls your synced data.</p>
+    <div class="row"><input id="code-in" type="text" placeholder="XXXXX-XXXXX-XXXXX-…" autocomplete="off" spellcheck="false"><button id="adopt" type="button">Use code</button></div>
+    <p id="adopt-status" role="status" class="status"></p>
+  </section>
+
+  <section id="opml">
+    <h2>Subscriptions (OPML)</h2>
+    <p class="muted">OPML is the standard feed-list file other readers use.</p>
+    <div class="row"><input id="opml-file" type="file" accept=".opml,.xml,text/xml"><button id="opml-import" type="button">Import</button><button id="opml-export" type="button">Export OPML</button></div>
+    <p id="opml-status" role="status" class="status"></p>
+  </section>
+
+  <section id="backup">
+    <h2>Encrypted backup <span class="muted">(advanced)</span></h2>
+    <p>A passphrase-protected file with your feeds, read state, stars and saved articles. Use it to leave Chrome or keep an offline copy. It is separate from sync, and sync never asks for a passphrase. If you lose the passphrase, the file can't be opened.</p>
+    <label for="pass">Passphrase</label>
+    <input id="pass" type="password" autocomplete="new-password">
+    <div class="row"><button id="bk-export" type="button">Export backup</button></div>
+    <label for="bk-file">Restore from a backup file</label>
+    <div class="row"><input id="bk-file" type="file" accept=".json,application/json"><button id="bk-import" type="button">Restore</button></div>
+    <p id="bk-status" role="status" class="status"></p>
+  </section>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

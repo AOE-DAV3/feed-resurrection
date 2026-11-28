@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feed Resurrection</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="side" aria-label="Feeds">
+      <div class="brand">Feed Resurrection</div>
+      <div class="side-actions">
+        <button id="add-btn" class="primary" type="button">Add feed</button>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <nav id="nav"></nav>
+      <div class="side-foot">
+        <a id="settings" href="../options/options.html" target="_blank">Settings, sync &amp; backup</a>
+        <div id="sync-line" class="muted"></div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <div id="offline" class="banner" hidden>You're offline. Saved articles are still here.</div>
+      <div id="add-panel" class="panel" hidden></div>
+      <header id="list-head">
+        <h2 id="title">All articles</h2>
+        <input id="search" type="search" placeholder="Search saved articles" aria-label="Search saved articles">
+      </header>
+      <div id="feed-tools" class="row" hidden></div>
+      <div id="split">
+        <ul id="list" aria-label="Articles"></ul>
+        <article id="detail" aria-live="polite"><p class="muted">Select an article. Keys: j / k to move, m to toggle read, s to star.</p></article>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="reader.js"></script>
+</body>
+</html>

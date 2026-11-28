@@ -1,0 +1,14 @@
+{
+  "name": "feed-resurrection",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first, no-account RSS reader for Chrome and Edge, plus its demo page.",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "snapshots": "node scripts/snapshot-feeds.mjs",
+    "samples": "node scripts/make-sample-snapshots.mjs",
+    "build": "node scripts/build-zip.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

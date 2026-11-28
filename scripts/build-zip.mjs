@@ -1,0 +1,44 @@
+// Packs extension/ into demo/feed-resurrection-extension.zip (manifest.json at the zip root).
+// Dependency-free: writes the ZIP format directly with node:zlib.
+import { readdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { join, relative, dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateRawSync, crc32 } from 'node:zlib';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = join(ROOT, 'extension');
+const OUT = join(ROOT, 'demo', 'feed-resurrection-extension.zip');
+
+async function walk(dir) {
+  const out = [];
+  for (const name of (await readdir(dir)).sort()) {
+    const p = join(dir, name);
+    if ((await stat(p)).isDirectory()) out.push(...(await walk(p)));
+    else out.push(p);
+  }
+  return out;
+}
+
+const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+
+const files = await walk(SRC);
+const parts = [];
+const central = [];
+let offset = 0;
+const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1; // fixed stamp keeps builds reproducible
+
+for (const file of files) {
+  const name = Buffer.from(relative(SRC, file).split(sep).join('/'));
+  const data = await readFile(file);
+  const comp = deflateRawSync(data);
+  const crc = crc32(data);
+  const local = Buffer.concat([u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(DOS_TIME), u16(DOS_DATE), u32(crc), u32(comp.length), u32(data.length), u16(name.length), u16(0), name, comp]);
+  central.push(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(8), u16(DOS_TIME), u16(DOS_DATE), u32(crc), u32(comp.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), name]));
+  parts.push(local);
+  offset += local.length;
+}
+const cd = Buffer.concat(central);
+const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)]);
+await writeFile(OUT, Buffer.concat([...parts, cd, end]));
+console.log(`wrote ${relative(ROOT, OUT)} (${files.length} files)`);

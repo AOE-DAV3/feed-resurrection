@@ -1,0 +1,59 @@
+# Feed Resurrection — Requirements
+
+A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3), plus a static demo page.
+
+## Glossary
+- **Kind**: News, Blog, Podcast or Newsletter. Chosen by the user, with a guessed default.
+- **Sync store**: `chrome.storage.sync`.
+- **Pairing code**: the text form of the device key, typed or pasted once on a new device.
+
+## R1. Extension shell
+1. Manifest V3, Chrome and Edge. Three surfaces: reader (full page), popup, settings page.
+2. Feeds are fetched by the extension directly from the source. No server, proxy, or database of ours.
+3. Previously fetched articles are readable and searchable offline (IndexedDB).
+
+## R2. Reading
+1. Add a feed by URL or import OPML.
+2. Parse RSS 2.0, RSS 1.0 (RDF) and Atom. Article list shows title, date, source, read/unread.
+3. Mark read/unread, star, organise feeds into folders.
+4. Full-text search across saved articles.
+5. Article HTML is sanitised before display. Tracking pixels are not loaded.
+
+## R3. Instant Feed Health
+1. On paste, show a result within about 5 s using only the feed's own content. No history, no "not enough data" state.
+2. Ask "What is this? News / Blog / Podcast / Newsletter?" with a guessed default the user can change.
+3. Judge on exactly three things:
+   - **Alive**: days since last post. Quiet / dead lines: News 3 / 7, Blog 60 / 180, Podcast 21 / 60, Newsletter 14 / 45.
+   - **Spammy**: tracking pixels per article. Over 3 is spammy for News, over 2 for the others. The UI states this is a weak signal and a floor.
+   - **Readable**: posts per day. Flagged over 50 News, 5 Blog, 3 Podcast, 7 Newsletter.
+4. Score starts at 100. Penalties: dead largest, then spam, then volume. A smaller penalty applies when quiet.
+5. Plain-words advice, in order dead, spam, volume. If none: "Healthy — no issues detected."
+6. Acceptance examples:
+   - News, silent 200+ days, tracker-heavy, 47 posts/day: score very low.
+   - Blog, last post 90 days ago: about 90, Healthy.
+   - Latest post dated in the future: freshness reads "today", never negative.
+7. **Out of scope, must not appear anywhere in the product:** duplicate detection (including "coming soon"), ad detection, 30-day read-rate analytics.
+
+## R4. Private sync
+1. A random AES-256-GCM key is generated on first install and stored only in `chrome.storage.local`.
+2. Everything written to the sync store is ciphertext, produced on the device before the write. No plain feed URLs, no plain metadata.
+3. The key leaves the device only through a one-time transfer the user performs (pairing code).
+4. Read state is stored as short hashes of article identity, not articles.
+5. If the payload would exceed sync quota, the oldest read history is dropped first. The feed list is never dropped. The user is told plainly, and failures are never silent.
+6. The app states in plain words: encrypted with a key only your devices hold; Google stores ciphertext it cannot read; the one cost is a one-time key transfer on each new device.
+7. Sync never requires a passphrase.
+
+## R5. Import / export
+1. OPML import and export (folders as outline groups).
+2. Encrypted backup file: passphrase-based (PBKDF2 + AES-GCM). Separate from sync.
+
+## R6. Demo page (static, GitHub Pages)
+1. Section order: problem → checker → the dead → same story two ways → video → install.
+2. Checker: one input, one kind picker, one button; no disclaimer. Under each score: scores for all four kinds from the same fetch, picked kind in bold.
+3. Articles appear below scores. Up to 3 feeds merge into one timeline, newest first, by parsed date, each labelled with its feed.
+4. Bundled real snapshots (BBC News, The Verge, Wait But Why), captured at build time, make the page work with no network. "Paste any URL" tries a live fetch and falls back to samples with a clear note.
+5. Dead-services list with verified years.
+6. Before/after: social side labelled illustrative mock-up on the panel; headline taken from the feed data.
+7. Video element for `demo/demo-video.mp4` with written fallback and captions.
+8. Install section with the required label.
+9. No sign-in, no backend.

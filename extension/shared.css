@@ -1,0 +1,36 @@
+:root {
+  --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6a64; --line: #e4e1d8; --card: #fff;
+  --accent: #b4491f; --good: #1f7a46; --warn: #a66a00; --bad: #b3261e;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161614; --fg: #ecebe6; --muted: #9b9a92; --line: #2b2a27; --card: #1e1e1b; --accent: #e58a5f; --good: #5cc58a; --warn: #e0a93b; --bad: #f08a82; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .55; cursor: default; }
+input, select { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; min-width: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.row input[type=url], .row input[type=text] { flex: 1; }
+.kindrow span { color: var(--muted); }
+.status { color: var(--muted); margin: 6px 0; min-height: 1.2em; }
+.health { border: 1px solid var(--line); border-left-width: 5px; background: var(--card); border-radius: 8px; padding: 12px 14px; margin: 8px 0; }
+.health-healthy { border-left-color: var(--good); }
+.health-mixed { border-left-color: var(--warn); }
+.health-poor { border-left-color: var(--bad); }
+.health-head { display: flex; gap: 14px; align-items: center; }
+.health-score .num { font-size: 40px; font-weight: 700; line-height: 1; }
+.health-score .of { color: var(--muted); }
+.health-verdict { font-weight: 700; }
+.health-fresh, .health-note, .health-kinds { color: var(--muted); font-size: 13px; }
+.health-summary { margin: 8px 0 4px; }
+.health-kinds strong { color: var(--fg); }
+.hidden, [hidden] { display: none !important; }
+.err { color: var(--bad); }
+.grow { flex-basis: 100%; }
