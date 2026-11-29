@@ -17,7 +17,7 @@ npm run icons        # redraw extension/icons/*.png
 python3 -m http.server 8000   # then open http://localhost:8000/demo/
 ```
 
-Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose **Load unpacked**, and pick the folder that has `manifest.json` directly inside it (`extension/` in this repo, or `feed-resurrection/` from the zip).
+Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose **Load unpacked**, and pick the folder that has `manifest.json` directly inside it: `feed-resurrection/` from the zip (`npm run build` makes it).
 
 The demo imports the extension's own code (`../extension/lib/`), so publish the repository root, not just `demo/`. The workflow in `.github/workflows/pages.yml` does this, and it captures fresh snapshots before every deploy and once a day.
 
@@ -27,6 +27,24 @@ The demo imports the extension's own code (`../extension/lib/`), so publish the 
 - `extension/lib/sync.js`: `writeSync()` is the only code that writes to `chrome.storage.sync`, and it writes only what `pack()` built from `sealJson()`. Keys are `fr.0`, `fr.1`, …; there is no plain metadata.
 - `extension/lib/syncer.js`: the device key is made on first install and stored in `chrome.storage.local` only.
 - `test/sync.test.js` runs a fake sync store with Chrome's real limits and checks that no feed URL, title, folder or hash appears in it as plain text.
+
+## The web reader (`app/`)
+
+A static page, no server and no account: paste a feed and get its health score, read the merged
+timeline newest first, see every feed's health, read a five-minute edition, keep a read-later vault,
+and carry it all in an encrypted `.resurrect` file. It opens with a real saved BBC News capture, and
+The Verge and Wait But Why captures are on hand for when a site won't let a web page read it (most
+won't). Live on GitHub Pages at `/app/`; locally, serve the repo root and open `http://localhost:8000/app/`.
+
+The parsing, health scoring, fetching, crypto and article-cleaning code is shared with the extension in
+`core/`. `extension/lib/` keeps one-line shims to it, and `npm run build` packs the real core code into
+the extension zip, so the installed extension is self-contained. To load the extension unpacked from
+the repo itself, use the folder inside the built zip, not `extension/` (its shims point outside it).
+
+```
+npm test             # the repo suite: extension, core, demo
+npm run test:web     # the web reader's suite
+```
 
 ## What's in the reader
 

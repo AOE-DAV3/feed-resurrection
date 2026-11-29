@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: npm run test:web
       # Real feeds, captured at build time. If a source is down, the build fails rather than ship stale or fake data.
       - run: npm run snapshots
       - run: npm run build
