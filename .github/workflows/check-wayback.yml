@@ -1,0 +1,32 @@
+name: Check Wayback lookup
+
+# The extension's live archive lookup, checked against the real Wayback Machine from GitHub's
+# network: AllThingsD's dead feed must come back with its 31 December 2013 farewell post.
+# Runs when the lookup code changes, weekly, and on demand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extension/lib/cdx.js'
+      - 'core/wayback.js'
+      - 'core/feed.js'
+      - 'core/xml.js'
+      - 'scripts/check-wayback.mjs'
+      - '.github/workflows/check-wayback.yml'
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Look up AllThingsD in the Wayback Machine
+        run: node scripts/check-wayback.mjs

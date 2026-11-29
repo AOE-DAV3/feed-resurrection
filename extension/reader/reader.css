@@ -136,3 +136,22 @@ button.disclose:focus-visible { outline: 3px solid var(--focus); outline-offset:
 .share-status:empty { display: none; }
 .share-status.ok { color: var(--good); font-weight: 600; }
 .share-field { display: block; width: 100%; margin-top: 6px; }
+/* graveyard: dead feeds brought back from the Wayback Machine */
+.badge-resurrected { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .08em; line-height: 1.6; padding: 0 6px; border-radius: 4px; background: var(--accent); color: var(--on-accent); vertical-align: middle; margin-left: 4px; }
+#graveyard-panel { max-height: 70vh; overflow-y: auto; }
+.graveyard-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.grave { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.grave h3 { margin: 0 0 4px; font-size: 16px; }
+.grave .death { margin: 2px 0; }
+.report { margin: 6px 0; }
+.report summary { cursor: pointer; font-weight: 600; }
+.autopsy ul { margin: 6px 0; padding-left: 20px; }
+.certificate { border: 3px double var(--accent); border-radius: 8px; padding: 10px 14px; margin: 8px 0; max-width: 32em; text-align: center; }
+.cert-title { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.cert-name { margin: 4px 0 8px; font-size: 19px; font-weight: 800; }
+.certificate dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; justify-content: center; margin: 0; text-align: left; }
+.certificate dt { color: var(--muted); }
+.certificate dd { margin: 0; font-weight: 600; }
+.cert-line { margin: 8px 0 0; font-style: italic; }
+.archive-link { display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+#graveyard-panel form input { flex: 1; min-width: 16em; }

@@ -44,8 +44,12 @@ async function packaged(file) {
   return text.includes("'../../core/") ? Buffer.from(text.replace(/'\.\.\/\.\.\/core\//g, "'./")) : data;
 }
 
-for (const file of files) {
-  const name = Buffer.from('feed-resurrection/' + relative(SRC, file).split(sep).join('/'));
+// The dead feeds' vault: the repo keeps one copy, in the web app's data folder; the extension gets it as data/vault.json.
+const EXTRA = [[join(ROOT, 'app', 'data', 'vault.json'), 'data/vault.json']];
+const entries = [...files.map((f) => [f, relative(SRC, f).split(sep).join('/')]), ...EXTRA];
+
+for (const [file, path] of entries) {
+  const name = Buffer.from('feed-resurrection/' + path);
   const data = await packaged(file);
   const comp = deflateRawSync(data);
   const crc = crc32(data);
@@ -55,6 +59,6 @@ for (const file of files) {
   offset += local.length;
 }
 const cd = Buffer.concat(central);
-const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)]);
+const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(cd.length), u32(offset), u16(0)]);
 await writeFile(OUT, Buffer.concat([...parts, cd, end]));
-console.log(`wrote ${relative(ROOT, OUT)} (${files.length} files)`);
+console.log(`wrote ${relative(ROOT, OUT)} (${entries.length} files)`);

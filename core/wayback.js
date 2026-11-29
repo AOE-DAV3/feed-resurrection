@@ -63,7 +63,10 @@ export function autopsy(f, { now = Date.now() } = {}) {
     const years = new Date(now).getUTCFullYear() - f.deathYear;
     lines.push({ key: 'dead-for', text: years > 0 ? `It has been dead for ${plural(years, 'year')}.` : 'It died this year.' });
   }
-  if (f.deathYear && lastYear !== f.deathYear) {
+  if (!f.deathYear) {
+    // rebuilt by the extension, not from the vault: its copy shows when it last posted, not whether the site is gone
+    lines.push({ key: 'last-post', text: `The archive copy was captured on ${longDate(f.fetchedAt)}. Its newest post is "${f.lastPostTitle}", from ${longDate(last)}.` });
+  } else if (lastYear !== f.deathYear) {
     // the archive's last copy of the feed is older than the site's end (The Hairpin): say both, plainly
     lines.push({ key: 'last-post', text: `The feed was last captured in ${monthYear(f.fetchedAt)}. The newest post in that copy is "${f.lastPostTitle}", from ${longDate(last)}.` });
   } else {

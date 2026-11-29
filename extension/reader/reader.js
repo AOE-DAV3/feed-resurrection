@@ -19,6 +19,9 @@ import { groupFeeds, UNFILED } from '../lib/folders.js';
 import { fetchPage } from '../lib/fetcher.js';
 import { extractArticle } from '../lib/readable.js';
 import { copyText, canShare, shareLink } from '../lib/share.js';
+import { listDeadFeeds, resurrect, deadArticles, deadKey } from '../lib/graveyard.js';
+import { autopsyView, certificateView, badge, archiveLink } from '../lib/graveyardview.js';
+import { deathLine, longDate, feedArchiveUrl } from '../lib/wayback.js';
 
 const $ = (id) => document.getElementById(id);
 let view = { type: 'all', value: '' };
@@ -32,6 +35,14 @@ let listLimit = PAGE;
 let hasMore = false;
 const narrow = () => window.matchMedia('(max-width: 700px)').matches;
 let pushTimer;
+
+// Dead feeds: the bundled vault plus feeds rebuilt from the Wayback Machine. Read in memory only.
+let dead = [];
+let deadError = '';
+async function loadDead() { const r = await listDeadFeeds(); dead = r.feeds; deadError = r.error; }
+const deadFeed = (key) => dead.find((f) => f.key === key);
+/** A resurrected post links to its archived copy: the dead site's own address is gone or reused. */
+const linkOf = (a) => (a?.resurrected ? a.archived : a?.link);
 
 const queuePush = () => { clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow().then(renderSyncLine), 3000); };
 
@@ -90,6 +101,10 @@ async function renderNav() {
     nav.append(box);
   }
   if (!feeds.length) nav.append(el('p', { class: 'muted' }, 'No feeds yet. Add one to get started.'));
+  if (dead.length) {
+    nav.append(el('div', { class: 'group' }, el('button', { type: 'button', class: 'item', dataset: { key: 'graveyard:' }, onclick: () => openGraveyard() }, el('span', {}, 'Graveyard'))));
+    nav.append(el('div', { class: 'group-feeds' }, dead.map((f) => navItem([f.name, ' ', badge()], 0, 'dead', f.key))));
+  }
   nav.append(el('button', { type: 'button', id: 'manage-folders', class: 'linklike', onclick: () => openFolders() }, 'Manage folders'));
 }
 
@@ -165,6 +180,13 @@ async function renderList() {
     count.textContent = !r.total ? '' : hasMore
       ? `${r.total} saved articles match. Showing the newest ${r.items.length}.`
       : `${r.total} saved ${r.total === 1 ? 'article matches' : 'articles match'}, newest first, from all feeds.`;
+  } else if (view.type === 'dead') {
+    const f = deadFeed(view.value);
+    articles = f ? deadArticles(f) : [];
+    hasMore = false;
+    terms = [];
+    $('title').textContent = f ? f.name : 'Graveyard';
+    count.textContent = f ? `${articles.length} posts brought back from the Wayback Machine, from the archive copy of ${longDate(f.fetchedAt)}, newest first.` : '';
   } else {
     const opts = {};
     if (view.type === 'unread') opts.unread = true;
@@ -204,7 +226,7 @@ async function renderList() {
       el('span', { class: 'visually-hidden' }, a.read ? '' : 'Unread. '),
       el('div', { class: 't' }, title),
       snip ? el('div', { class: 'snip' }, markText(snip, terms)) : null,
-      el('div', { class: 'meta' }, el('span', {}, a.source || ''), el('span', {}, formatDate(a.date)), rt ? el('span', { class: 'rt' }, rt) : null, a.stub ? el('span', { class: 'saved-tag' }, 'Saved on another computer') : a.saved ? el('span', { class: 'saved-tag' }, 'Saved') : null)));
+      el('div', { class: 'meta' }, el('span', {}, a.source || ''), el('span', {}, formatDate(a.date)), rt ? el('span', { class: 'rt' }, rt) : null, a.stub ? el('span', { class: 'saved-tag' }, 'Saved on another computer') : a.saved ? el('span', { class: 'saved-tag' }, 'Saved') : null, a.resurrected ? badge() : null)));
   });
   $('more').hidden = !hasMore;
   $('more').textContent = q ? 'Show more results' : 'Show older articles';
@@ -222,6 +244,13 @@ async function showMore() {
 
 async function renderFeedTools(feeds, searching = false) {
   const box = clear($('feed-tools'));
+  if (view.type === 'dead' && !searching) {
+    const d = deadFeed(view.value);
+    box.hidden = !d;
+    if (d) box.append(badge(), archiveLink(feedArchiveUrl(d), 'Archived feed', { describe: d.name }),
+      el('button', { type: 'button', onclick: () => openGraveyard(d.key) }, 'Autopsy and certificate'));
+    return;
+  }
   box.hidden = view.type !== 'feed' || searching;
   if (box.hidden) return;
   const f = feeds.find((x) => x.url === view.value);
@@ -338,7 +367,7 @@ function showKeys() {
 
 async function toggleRead(i) {
   const a = articles[i];
-  if (!a) return;
+  if (!a || a.resurrected) return;
   const keep = focusKey();
   await setRead(a.id, !a.read);
   a.read = !a.read;
@@ -351,7 +380,7 @@ async function toggleRead(i) {
 
 async function toggleSave(i) {
   const a = articles[i];
-  if (!a) return;
+  if (!a || a.resurrected) return;
   const keep = focusKey();
   await setSaved(a.id, !a.saved);
   a.saved = !a.saved;
@@ -386,8 +415,8 @@ let copiedTimer;
 async function copyLink(i) {
   const a = articles[i];
   const box = $('share-status');
-  if (!a?.link || !box) return;
-  const link = safeHref(a.link);
+  if (!linkOf(a) || !box) return;
+  const link = safeHref(linkOf(a));
   const r = await copyText(link);
   clear(box);
   clearTimeout(copiedTimer);
@@ -409,8 +438,8 @@ async function copyLink(i) {
 
 async function shareArticle(i) {
   const a = articles[i];
-  if (!a?.link) return;
-  const r = await shareLink({ title: a.title, url: safeHref(a.link) });
+  if (!linkOf(a)) return;
+  const r = await shareLink({ title: a.title, url: safeHref(linkOf(a)) });
   if (r.ok || r.cancelled) return; // closing the share sheet is a normal choice, not an error
   const box = $('share-status');
   if (box) { box.className = 'share-status warn-box'; box.textContent = `${r.message} Copying the link instead.`; }
@@ -431,7 +460,7 @@ function fullBar(i, a, page, showFull) {
 
 async function toggleFull(i) {
   const a = articles[i];
-  if (!a || !a.link || a.stub) return;
+  if (!a || !a.link || a.stub || a.resurrected) return;
   const have = a.full || (await getArticle(a.id))?.full;
   if (have) {
     fullView.set(a.id, fullView.get(a.id) === 'excerpt' ? 'full' : 'excerpt');
@@ -531,6 +560,62 @@ async function openDirectory() {
   $('directory-title').focus();
 }
 
+// ---- graveyard: dead feeds from the Wayback Machine -------------------------------------------
+
+function showDead(key) {
+  view = { type: 'dead', value: key };
+  selected = -1;
+  listLimit = PAGE;
+  return refresh();
+}
+
+/** The graveyard panel: look up a dead feed, and each dead feed's autopsy and certificate. `focusKey` opens that one's reports. */
+async function openGraveyard(focusKey = null, message = '') {
+  const p = $('graveyard-panel');
+  const input = el('input', { type: 'text', id: 'wayback-url', inputmode: 'url', spellcheck: 'false', placeholder: 'http://allthingsd.com/feed/' });
+  const status = el('p', { id: 'wayback-status', class: 'status', role: 'status', 'aria-live': 'polite' }, message);
+  const btn = el('button', { type: 'submit', class: 'primary' }, 'Find in the archive');
+  const form = el('form', { class: 'row', autocomplete: 'off' }, input, btn);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!input.value.trim()) { status.textContent = 'Paste the address of a feed that has stopped working.'; return; }
+    btn.disabled = true;
+    status.textContent = 'Asking the Wayback Machine for its saved copies of that feed…';
+    const r = await resurrect(input.value);
+    btn.disabled = false;
+    if (!r.ok) { status.textContent = r.message; input.focus(); return; }
+    await loadDead();
+    const f = deadFeed(deadKey(r.feed.url)) || r.feed;
+    const said = `Brought back ${f.name}: ${f.postCount} posts from the archive copy of ${longDate(f.fetchedAt)}. Its newest post: "${f.lastPostTitle}", ${longDate(f.lastPostDate)}.`;
+    await showDead(f.key);
+    await openGraveyard(f.key, said);
+    announce(said);
+  });
+  const grave = (f) => {
+    const open = f.key === focusKey;
+    return el('li', { class: 'grave', dataset: { key: f.key } },
+      el('h3', {}, f.name, ' ', badge(), f.lookedUp ? el('span', { class: 'muted small' }, ' found by a lookup') : null),
+      el('p', { class: 'death' }, deathLine(f)),
+      el('div', { class: 'actions' },
+        el('button', { type: 'button', onclick: () => showDead(f.key) }, `Read its ${f.postCount} posts`),
+        archiveLink(feedArchiveUrl(f), 'Archived feed', { describe: f.name })),
+      el('details', { class: 'report', open }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)),
+      el('details', { class: 'report', open }, el('summary', {}, `Resurrection certificate: ${f.name}`), certificateView(f)));
+  };
+  clear(p).append(
+    el('div', { class: 'panel-head' }, el('h2', { id: 'graveyard-title', tabindex: '-1' }, 'Graveyard'),
+      el('button', { type: 'button', onclick: () => { p.hidden = true; $('graveyard-btn')?.focus(); } }, 'Done')),
+    el('p', { class: 'muted small' }, 'Feeds that stopped publishing, brought back from the Wayback Machine (web.archive.org). Five come with the extension. Paste the address of another dead feed and the extension asks the archive for its newest saved copy, then rebuilds it here. Rebuilt feeds stay on this computer.'),
+    el('label', { for: 'wayback-url' }, 'Dead feed address'),
+    form,
+    status,
+    deadError ? el('p', { class: 'warn-box' }, deadError) : null,
+    el('ul', { class: 'graveyard-list' }, dead.map(grave)));
+  p.hidden = false;
+  if (focusKey) p.querySelector(`li[data-key="${CSS.escape(focusKey)}"]`)?.scrollIntoView({ block: 'nearest' });
+  else $('graveyard-title').focus();
+}
+
 // ---- detail ---------------------------------------------------------------------------------
 
 async function open(i, { keepRead = false, focus = null } = {}) {
@@ -541,7 +626,7 @@ async function open(i, { keepRead = false, focus = null } = {}) {
   // list rows are small; the article's HTML is read now, only for the one being opened
   const full = a.html !== undefined || a.stub ? a : { ...(await getArticle(a.id)), ...a };
   if (token !== openToken) return; // a newer open() has started; let it draw
-  if (!a.read && !keepRead) { a.read = true; await setRead(a.id, true); queuePush(); }
+  if (!a.read && !keepRead && !a.resurrected) { a.read = true; await setRead(a.id, true); queuePush(); }
   const page = full.full || a.full;
   const showFull = !!page && fullView.get(a.id) !== 'excerpt';
   const body = el('div', { class: 'body' });
@@ -552,16 +637,18 @@ async function open(i, { keepRead = false, focus = null } = {}) {
   const audio = full.enclosure && /audio/i.test(full.enclosure.type || '') ? el('audio', { controls: true, preload: 'none', src: safeHref(full.enclosure.url) }) : null;
   clear($('detail')).append(el('div', {},
     el('button', { type: 'button', id: 'back-to-list', dataset: { action: 'back' }, onclick: () => option(i)?.focus() }, 'Back to list'),
-    el('h2', { id: 'article-title', tabindex: '-1' }, el('a', { href: safeHref(a.link), target: '_blank', rel: 'noopener noreferrer' }, terms.length ? markText(a.title, terms) : a.title)),
-    el('div', { class: 'meta' }, [a.source, formatDate(a.date), full.author, readTimeOf(a, showFull ? page.html : full.html)].filter(Boolean).join(' · ')),
-    el('div', { class: 'actions' },
+    el('h2', { id: 'article-title', tabindex: '-1' }, el('a', { href: safeHref(linkOf(a)), target: '_blank', rel: 'noopener noreferrer' }, terms.length ? markText(a.title, terms) : a.title)),
+    el('div', { class: 'meta' }, [a.source, formatDate(a.date), full.author, readTimeOf(a, showFull ? page.html : full.html)].filter(Boolean).join(' · '), a.resurrected ? [' ', badge()] : null),
+    a.resurrected ? el('div', { class: 'actions' },
+      archiveLink(a.archived, 'Open the archived copy', { describe: a.title }),
+      a.archived ? el('button', { type: 'button', id: 'copy-link', title: 'Keyboard: c', dataset: { action: 'copy' }, onclick: () => copyLink(i) }, 'Copy link') : null) : el('div', { class: 'actions' },
       el('button', { type: 'button', title: 'Keyboard: m', dataset: { action: 'read' }, onclick: () => toggleRead(i) }, a.read ? 'Mark unread' : 'Mark read'),
       el('button', { type: 'button', title: 'Keyboard: s', dataset: { action: 'save' }, onclick: () => toggleSave(i) }, a.saved ? 'Remove from Saved' : 'Save for later'),
       a.link ? el('a', { class: 'button-link', href: safeHref(a.link), target: '_blank', rel: 'noopener noreferrer', title: 'Keyboard: o', dataset: { action: 'original' } }, 'Open original', el('span', { class: 'visually-hidden' }, ' (opens in a new tab)')) : null,
       a.link ? el('button', { type: 'button', id: 'copy-link', title: 'Keyboard: c', dataset: { action: 'copy' }, onclick: () => copyLink(i) }, 'Copy link') : null,
       a.link && canShare() ? el('button', { type: 'button', dataset: { action: 'share' }, onclick: () => shareArticle(i) }, 'Share…') : null),
-    a.link ? el('div', { id: 'share-status', class: 'share-status', role: 'status' }) : null,
-    a.link && !a.stub ? fullBar(i, a, page, showFull) : null,
+    linkOf(a) ? el('div', { id: 'share-status', class: 'share-status', role: 'status' }) : null,
+    a.link && !a.stub && !a.resurrected ? fullBar(i, a, page, showFull) : null,
     audio,
     body));
   await renderNav();
@@ -642,9 +729,9 @@ document.addEventListener('keydown', (e) => {
       break;
     case 'm': if (selected >= 0) go(() => toggleRead(selected)); break;
     case 's': if (selected >= 0) go(() => toggleSave(selected)); break;
-    case 'f': if (articles[selected]?.link && !articles[selected].stub) go(() => toggleFull(selected)); break;
-    case 'c': if (articles[selected]?.link) go(() => copyLink(selected)); break;
-    case 'o': if (articles[selected]?.link) go(() => window.open(safeHref(articles[selected].link), '_blank', 'noopener')); break;
+    case 'f': if (articles[selected]?.link && !articles[selected].stub && !articles[selected].resurrected) go(() => toggleFull(selected)); break;
+    case 'c': if (articles[selected]?.link) go(() => copyLink(selected)); break; // copyLink uses the archived copy for a resurrected post
+    case 'o': if (linkOf(articles[selected])) go(() => window.open(safeHref(linkOf(articles[selected])), '_blank', 'noopener')); break;
     case 'A': if (e.shiftKey && articles.length) go(async () => { const n = articles.length; await markAllRead(articles.map((a) => a.id)); queuePush(); await refresh(); announce(`Marked ${n} articles as read.`); }); break;
     case '/': go(() => $('search').focus()); break;
     case '?': go(() => { showKeys(); $('keys-title').focus(); }); break;
@@ -672,6 +759,7 @@ window.addEventListener('hashchange', () => { if (viewFromHash()) { selected = -
   viewFromHash();
   if (location.hash === '#directory') setTimeout(() => openDirectory(), 0);
   await upgradeSearchIndex().catch(() => 0); // articles saved by older versions become fully searchable
+  await loadDead().catch(() => { deadError = "The dead feeds couldn't be loaded."; });
   await refresh();
   // once the list is on screen and the page is idle, load search text so the first search is quick
   (window.requestIdleCallback || ((fn) => setTimeout(fn, 500)))(() => warmSearch().catch(() => {}));
@@ -709,3 +797,5 @@ $('skip-article').addEventListener('click', (e) => { e.preventDefault(); ($('art
 $('more').addEventListener('click', () => showMore());
 
 $('browse').addEventListener('click', () => openDirectory());
+
+$('graveyard-btn').addEventListener('click', () => openGraveyard());
