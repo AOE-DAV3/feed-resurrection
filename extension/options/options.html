@@ -12,6 +12,10 @@
     .code { font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; background: var(--bg); border: 1px dashed var(--line); padding: 10px; border-radius: 6px; user-select: all; }
     .warn { color: var(--warn); }
     label { display: block; margin: 8px 0 4px; }
+    #qr { width: 264px; height: 264px; image-rendering: pixelated; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+    .scan { width: 100%; max-width: 360px; border-radius: 8px; background: #111; }
+    .small { font-size: 13px; }
+    @media (max-width: 520px) { main { padding: 14px 10px 50px; } .row { flex-wrap: wrap; } }
   </style>
 </head>
 <body>
@@ -27,17 +31,30 @@
     <div class="row"><button id="sync-now" type="button">Sync now</button></div>
 
     <h3>Add another computer</h3>
-    <p>On this device, show the pairing code. On the new device, open these settings and paste it under "Use a pairing code". You only do this once per device.</p>
-    <div class="row"><button id="show-code" type="button">Show my pairing code</button></div>
+    <p>You do this once for each new computer. On this computer, show the pairing QR code. On the new computer, open these settings and scan it with the camera. No camera, or the scan doesn't work? Type the pairing code under it instead.</p>
+    <div class="row"><button id="show-code" type="button">Show pairing QR code</button></div>
     <div id="code-box" hidden>
+      <canvas id="qr" width="264" height="264" role="img" aria-label="Pairing QR code"></canvas>
+      <p class="muted small">Or type this pairing code on the new computer:</p>
       <div id="code" class="code"></div>
-      <p class="warn">Anyone with this code can read your synced data. Type it only into your own devices, and don't share or save it anywhere public.</p>
+      <p class="warn">Anyone who sees this QR code or text can read your synced data. Show it only to your own computer, and hide it again when you're done.</p>
+      <div class="row"><button id="hide-code" type="button">Hide it</button></div>
     </div>
 
-    <h3>Use a pairing code</h3>
-    <p class="muted">This replaces the key on this device with the one from your other computer, then pulls your synced data.</p>
+    <h3>This is the new computer</h3>
+    <p class="muted">Scanning or typing the code replaces this computer's key with the one from your other computer, then pulls your synced data.</p>
+    <div class="row"><button id="scan" type="button">Scan QR code with camera</button><button id="scan-stop" type="button" hidden>Stop</button></div>
+    <video id="scan-video" class="scan" muted playsinline hidden></video>
+    <p id="scan-status" role="status" class="status"></p>
+    <label for="code-in">Or type the pairing code</label>
     <div class="row"><input id="code-in" type="text" placeholder="XXXXX-XXXXX-XXXXX-…" autocomplete="off" spellcheck="false"><button id="adopt" type="button">Use code</button></div>
     <p id="adopt-status" role="status" class="status"></p>
+  </section>
+
+  <section id="notify">
+    <h2>Notifications</h2>
+    <p><label><input id="notify-on" type="checkbox"> Tell me when a feed I follow starts posting again after a long silence</label></p>
+    <p class="muted">Off by default and quiet: at most one silent notification per feed that comes back, never for ordinary new posts. "Long silence" means the feed's <em>dead</em> line, for example 7 days for News and 180 days for a Blog. Checked on this computer only. Nothing is sent anywhere.</p>
   </section>
 
   <section id="opml">

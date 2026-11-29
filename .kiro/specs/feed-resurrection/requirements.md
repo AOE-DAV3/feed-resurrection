@@ -5,7 +5,7 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3), plu
 ## Glossary
 - **Kind**: News, Blog, Podcast or Newsletter. Chosen by the user, with a guessed default.
 - **Sync store**: `chrome.storage.sync`.
-- **Pairing code**: the text form of the device key, typed or pasted once on a new device.
+- **Pairing code**: the text form of the device key. Shown as a QR code to scan, with the same code as text to type where there is no camera.
 
 ## R1. Extension shell
 1. Manifest V3, Chrome and Edge. Three surfaces: reader (full page), popup, settings page.
@@ -37,14 +37,18 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3), plu
 ## R4. Private sync
 1. A random AES-256-GCM key is generated on first install and stored only in `chrome.storage.local`.
 2. Everything written to the sync store is ciphertext, produced on the device before the write. No plain feed URLs, no plain metadata.
-3. The key leaves the device only through a one-time transfer the user performs (pairing code).
-4. Read state is stored as short hashes of article identity, not articles.
+3. The key leaves the device only through a one-time transfer the user performs: one device shows a QR code and the other scans it, or the user types the same code shown as text.
+4. Read and unread state is stored as short hashes of article identity, not articles. Marking an article unread travels between devices as well as marking it read; per article, the later action wins.
 5. If the payload would exceed sync quota, the oldest read history is dropped first. The feed list is never dropped. The user is told plainly, and failures are never silent.
 6. The app states in plain words: encrypted with a key only your devices hold; Google stores ciphertext it cannot read; the one cost is a one-time key transfer on each new device.
 7. Sync never requires a passphrase.
 
+## R4b. Revival notification
+1. Optional, off by default, one toggle in settings.
+2. Notify once when a followed feed posts for the first time after a silence at least as long as its kind's dead line. Never for ordinary new posts, never on a feed's first fetch.
+
 ## R5. Import / export
-1. OPML import and export (folders as outline groups).
+1. OPML import and export (folders as outline groups). Import skips feeds already followed, entries listed twice, and addresses that aren't http(s) feeds, and says how many of each.
 2. Encrypted backup file: passphrase-based (PBKDF2 + AES-GCM). Separate from sync.
 
 ## R6. Demo page (static, GitHub Pages)

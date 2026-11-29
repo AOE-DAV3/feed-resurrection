@@ -27,10 +27,14 @@ test/                 node --test
 - **Posts/day** = items / max(span of item dates, 1 day).
 - **Tracking pixel** = `<img>` sized 0/1 px, or from a known tracker host/path pattern.
 - **Sync format**: state JSON -> gzip -> AES-GCM (random 96-bit IV) -> base64 -> split into chunks <= 7000 chars stored under `fr.0 … fr.N`. There is no plain metadata; the reader lists keys with prefix `fr.` and reassembles.
-- **Quota**: budget 90 000 bytes (limit 102 400), 8 192 per item (value + key). If over budget, drop oldest read hashes in steps until it fits. Feeds are never dropped. If feeds alone do not fit, nothing is written and the user sees an error.
+- **Quota**: budget 90 000 bytes (limit 102 400), 8 192 per item (value + key). If over budget, drop the oldest marks until it fits. Feeds are never dropped. If Chrome still rejects the write for quota, clear our old copy and retry at 75/50/25/10 % budgets. If nothing fits, restore the previous copy and tell the user. If feeds alone do not fit, nothing is written.
 - **Read hash**: first 6 bytes of SHA-256(article identity) as base64url (8 chars).
-- **Merge**: feed list, folders and stars follow the newer `updated`; read marks are a union. Known limitation: marking *unread* does not travel to other devices.
-- **Key transfer**: pairing code (base32 of the 32 raw key bytes, grouped, with checksum). QR was considered and left out; a camera scan can't be tested here and `BarcodeDetector` is not available on every Chrome platform.
-- **Permissions**: `host_permissions` for http(s) so extension pages can fetch feeds cross-origin. `storage`, `unlimitedStorage`.
+- **Read/unread marks (round 2)**: each mark is `[hash, read 1/0, minute]`, packed as one short string (8 + 1 + about 5 chars). Merge keeps the latest mark per article, ties go to read. A device's own repeated toggles get strictly increasing times, even within a minute.
+- **Merge**: feed list, folders and stars follow the newer `updated`; read/unread marks merge per article (latest wins).
+- **Pairing joins, it doesn't overwrite (round 2)**: adopting a key unions the synced feed list with the new device's local feeds. A newest-wins merge here let a fresh install replace the real feed list on every device; the device tests caught it.
+- **Key transfer**: pairing code (base32 of the 32 raw key bytes plus a 2-byte checksum, grouped). Round 2 adds a QR code of `FR1:` + that code, drawn by `lib/qr.js` (byte mode, level M, versions 1 to 6, written from the standard). Scanning uses the browser's `BarcodeDetector`; where it is missing the Scan button is disabled with a plain reason and the typed code is the fallback.
+- **Permissions**: `host_permissions` for http(s) so extension pages can fetch feeds cross-origin. `storage`, `unlimitedStorage`, `alarms` (hourly refresh), `notifications` (revival notice, off by default).
+- **Revival rule**: new post's date minus the newest previously saved date >= the kind's dead line, and the new post is under 7 days old. Checked after each refresh that added articles.
+- **Posts/day (round 2 fix)**: (N - 1) / span for spans of a day or more, rounded to 3 decimals, so a feed posting exactly 50 a day reads 50, not 50.03.
 - **Demo snapshots** are raw XML strings. A scheduled GitHub Action refreshes them. If a snapshot is flagged `synthetic`, the page says so.
 - **Thresholds are inclusive**: a news feed 7 days silent is dead; 3 days is quiet.

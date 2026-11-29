@@ -9,13 +9,15 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3). It 
 ## Run it
 
 ```
-npm test             # 32 tests, no dependencies
+npm test             # 100 tests, no dependencies
+npm run lint         # undefined names and unused variables
 npm run snapshots    # capture real BBC / The Verge / Wait But Why feeds into demo/data/snapshots.js (needs internet)
-npm run build        # pack extension/ into demo/feed-resurrection-extension.zip
+npm run build        # pack extension/ into demo/feed-resurrection-extension.zip (one feed-resurrection/ folder inside)
+npm run icons        # redraw extension/icons/*.png
 python3 -m http.server 8000   # then open http://localhost:8000/demo/
 ```
 
-Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose **Load unpacked**, pick `extension/`.
+Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose **Load unpacked**, and pick the folder that has `manifest.json` directly inside it (`extension/` in this repo, or `feed-resurrection/` from the zip).
 
 The demo imports the extension's own code (`../extension/lib/`), so publish the repository root, not just `demo/`. The workflow in `.github/workflows/pages.yml` does this, and it captures fresh snapshots before every deploy and once a day.
 
@@ -28,7 +30,13 @@ The demo imports the extension's own code (`../extension/lib/`), so publish the 
 
 ## Limits worth knowing
 
-- Marking an article **unread** does not travel between devices; read marks merge by union. Feed list, folders and stars follow the most recent change.
-- The key transfer is a typed or pasted pairing code. There is no QR code.
+- Adding a computer: one shows a QR code (Settings, "Show pairing QR code") and the other scans it. Scanning needs the browser's built-in QR reader (`BarcodeDetector`), which some Chrome and Edge builds don't have. There, the Scan button says so, and you type the code shown under the QR instead.
+- Read and unread both sync. Per article, whichever happened last wins. Feed list, folders and stars follow the most recent change. Pairing a new computer joins the two feed lists instead of replacing one.
+- The "feed is posting again" notification is off by default (Settings, Notifications).
 - The extension asks for access to all http(s) sites, because that is how it reads feeds directly without a proxy.
-- Sync stores about 8 characters per read article. The oldest read marks are dropped first if Chrome's 100 KB sync quota fills. The settings page says so.
+- Sync stores about 14 characters per read/unread mark. If Chrome's 100 KB sync quota fills, the oldest marks are dropped first. The settings page says so, and the feed list is never dropped.
+
+## Testing
+
+- `test/*.test.js` run on Node with no dependencies. `test/helpers/` has an in-memory IndexedDB, a `chrome.storage` stand-in with Chrome's real sync quotas, and a QR reader used to check the encoder.
+- `test/browser/chrome-stub.js` is not shipped. It stands in for `chrome.*` so the real reader, popup and settings pages can be opened in an ordinary browser tab for a visual check.

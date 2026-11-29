@@ -27,3 +27,9 @@ chrome.alarms.onAlarm.addListener((a) => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync' && Object.keys(changes).some((k) => k.startsWith('fr.'))) schedulePull();
 });
+
+// Clicking a "feed is posting again" notification opens the reader.
+chrome.notifications.onClicked.addListener((id) => {
+  chrome.notifications.clear(id);
+  chrome.tabs.create({ url: chrome.runtime.getURL('reader/reader.html') });
+});

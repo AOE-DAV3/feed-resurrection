@@ -1,13 +1,37 @@
 import { fetchFeed } from './fetcher.js';
-import { listFeeds, updateFeed, saveArticles } from './store.js';
+import { listFeeds, updateFeed, saveArticles, latestDate } from './store.js';
+import { detectRevival } from './revival.js';
+
+/** Off by default. One toggle in settings turns it on. */
+export async function notificationsEnabled() {
+  const { notifyRevival } = await chrome.storage.local.get('notifyRevival');
+  return notifyRevival === true;
+}
+
+async function notifyIfRevived(feed, title, previousLatest, items) {
+  try {
+    if (!(await notificationsEnabled())) return;
+    const hit = detectRevival({ previousLatest, newItems: items, kind: feed.kind || 'blog' });
+    if (!hit) return;
+    await chrome.notifications.create(`revival:${feed.url}`, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+      title: `${title} is posting again`,
+      message: `${hit.item.title}\nIts first new post in ${hit.silenceDays} days.`,
+      silent: true,
+    });
+  } catch { /* a notification problem must never break a refresh */ }
+}
 
 /** Fetch one subscribed feed and save its articles. Never throws; errors are stored on the feed. */
 export async function refreshFeed(feed) {
   try {
     const { feed: parsed } = await fetchFeed(feed.url, { timeoutMs: 15000 });
     const title = feed.title || parsed.title || feed.url;
+    const previousLatest = await latestDate(feed.url); // read before saving the new items
     const added = await saveArticles(feed.url, title, parsed.items);
     await updateFeed(feed.url, { title, lastFetched: Date.now(), lastError: '', siteUrl: parsed.link || feed.siteUrl || '' });
+    if (added) await notifyIfRevived(feed, title, previousLatest, parsed.items);
     return { url: feed.url, added };
   } catch (e) {
     await updateFeed(feed.url, { lastError: e.message });

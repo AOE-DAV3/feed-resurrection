@@ -73,3 +73,14 @@ video { width: 100%; max-width: 960px; background: #111; border-radius: 12px; as
 .steps li { margin: 4px 0; }
 code { background: rgba(127,127,127,.15); padding: 1px 6px; border-radius: 4px; }
 .label { font-weight: 700; font-size: 18px; margin-top: 22px; }
+
+/* install steps */
+.steps { padding-left: 1.4em; }
+.steps li { margin: 14px 0; }
+.steps .hint { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; }
+.copyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+button.copy { padding: 4px 12px; font-size: 14px; background: var(--card); color: var(--fg); border: 1px solid var(--line); font-weight: 600; }
+.trouble { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin: 16px 0; }
+.trouble summary { cursor: pointer; font-weight: 700; }
+.trouble li { margin: 8px 0; }
+#install .label { margin-top: 0; }

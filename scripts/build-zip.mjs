@@ -1,4 +1,5 @@
-// Packs extension/ into demo/feed-resurrection-extension.zip (manifest.json at the zip root).
+// Packs extension/ into demo/feed-resurrection-extension.zip, inside one folder called
+// feed-resurrection/, so unzipping anywhere gives a single folder with manifest.json directly inside it.
 // Dependency-free: writes the ZIP format directly with node:zlib.
 import { readdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { join, relative, dirname, resolve, sep } from 'node:path';
@@ -29,7 +30,7 @@ let offset = 0;
 const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1; // fixed stamp keeps builds reproducible
 
 for (const file of files) {
-  const name = Buffer.from(relative(SRC, file).split(sep).join('/'));
+  const name = Buffer.from('feed-resurrection/' + relative(SRC, file).split(sep).join('/'));
   const data = await readFile(file);
   const comp = deflateRawSync(data);
   const crc = crc32(data);

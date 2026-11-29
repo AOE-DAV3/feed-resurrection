@@ -53,8 +53,12 @@ export function measure(feed, now = Date.now()) {
   const oldest = dates.length ? Math.min(...dates) : null;
   // A latest post slightly in the future counts as today, never as negative days.
   const days = latest === null ? null : Math.max(0, Math.floor((now - latest) / DAY));
-  const spanDays = latest === null ? null : Math.max((latest - oldest) / DAY, 1);
-  const perDay = dates.length >= 2 ? dates.length / spanDays : dates.length === 1 ? 1 / 30 : null;
+  // Posts per day. N posts spread over a span have N-1 gaps between them, so a feed posting exactly
+  // 50 a day reads as 50, not 50.03. Bursts inside a single day count every post in that day.
+  const span = latest === null ? null : (latest - oldest) / DAY;
+  const rawPerDay = dates.length >= 2 ? (span >= 1 ? (dates.length - 1) / span : dates.length) : dates.length === 1 ? 1 / 30 : null;
+  // round off floating-point noise so a rate of exactly 50 compares as 50
+  const perDay = rawPerDay === null ? null : Math.round(rawPerDay * 1000) / 1000;
   const pixels = items.reduce((sum, i) => sum + countTrackingPixels(i.html), 0);
   return {
     count: items.length,

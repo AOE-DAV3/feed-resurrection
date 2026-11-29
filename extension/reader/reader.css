@@ -33,4 +33,40 @@ html, body { height: 100%; }
 #detail .body { max-width: 70ch; overflow-wrap: anywhere; }
 #detail .body img { max-width: 100%; height: auto; }
 #detail .actions { display: flex; gap: 8px; margin: 8px 0 14px; }
-@media (max-width: 900px) { #app { grid-template-columns: 200px 1fr; } #split { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { #app { grid-template-columns: 200px 1fr; } #split { grid-template-columns: 1fr; } #list { max-height: 45vh; } }
+
+/* phones and narrow windows: one column, feeds behind a button */
+#nav-toggle, #back-to-list { display: none; }
+@media (max-width: 700px) {
+  html, body { height: auto; }
+  #app { display: block; height: auto; }
+  #side { border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; gap: 8px; }
+  .side-actions { flex-wrap: wrap; }
+  #nav-toggle { display: inline-flex; }
+  #nav { display: none; }
+  body.nav-open #nav { display: block; }
+  .side-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  #main { height: auto; overflow: visible; padding: 0 12px; }
+  #list-head { flex-wrap: wrap; }
+  #search { width: 100%; }
+  #split { display: block; }
+  #list { max-height: none; }
+  #detail { border-top: 2px solid var(--line); margin-top: 12px; padding-top: 12px; }
+  #back-to-list { display: inline-flex; margin-bottom: 8px; }
+  #detail .actions { flex-wrap: wrap; }
+  .addform .row:first-child { flex-wrap: wrap; }
+  .addform .row:first-child input { flex-basis: 100%; }
+}
+
+/* empty states, help, small controls */
+#list li.empty { cursor: default; color: var(--muted); padding: 16px 6px; }
+#list li.empty:hover { background: none; }
+#list li .star { color: var(--warn); font-weight: 600; }
+.welcome { max-width: 60ch; }
+.welcome h3 { font-size: 22px; }
+.small { font-size: 13px; }
+.button-link { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; text-decoration: none; color: var(--fg); background: var(--card); }
+.button-link:hover { border-color: var(--accent); }
+dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+dl.keys dt, dl.keys dd { margin: 0; }
+kbd { font: 13px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; background: var(--card); white-space: pre; }

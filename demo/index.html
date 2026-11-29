@@ -43,8 +43,8 @@
     <h2>The readers that died</h2>
     <ul class="dead-list">
       <li><span class="year">2013</span><span><strong>Google Reader</strong> shut down on July 1, 2013. The one everybody remembers. <a href="https://feeder.co/knowledge-base/rss-basics/google-reader/">Source</a></span></li>
+      <li><span class="year">2018</span><span><strong>AOL Reader</strong>, another Google Reader replacement, closed on January 3, 2018. <a href="https://home.1und1.de/magazine/digital/aol-reader-eingestellt-web-feeds-sichern-32688116">Source (dpa)</a></span></li>
       <li><span class="year">2018</span><span><strong>Digg Reader</strong>, built to replace Google Reader, closed on March 26, 2018. <a href="https://en.wikipedia.org/wiki/Digg_Reader">Source</a></span></li>
-      <li><span class="year">2018</span><span><strong>AOL Reader</strong>, another Google Reader replacement, closed on January 3, 2018. <a href="https://forest.watch.impress.co.jp/docs/news/1095516.html">Source</a></span></li>
       <li><span class="year">2018</span><span><strong>Firefox's built-in feed reading</strong> (Live Bookmarks) was removed in Firefox 64, December 2018. <a href="https://support.mozilla.org/en-US/kb/feed-reader-replacements-firefox">Source</a></span></li>
     </ul>
     <p class="brings">Feed Resurrection brings them back.</p>
@@ -94,14 +94,47 @@
   <!-- 6. Install -->
   <section id="install">
     <h2>Get the extension — the private product</h2>
-    <p><a class="button" id="download" href="feed-resurrection-extension.zip" download>Download the extension (.zip)</a></p>
-    <ol class="steps">
-      <li>Unzip the download.</li>
-      <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and turn on Developer mode.</li>
-      <li>Choose <strong>Load unpacked</strong> and pick the unzipped folder.</li>
-    </ol>
     <p class="label">The extension fetches feeds directly from source — no proxy, no server, no tracking.</p>
-    <p class="muted small">Sync between your computers is end-to-end encrypted with a key only your devices hold. Google stores ciphertext it cannot read. The one cost is a one-time key transfer when you add a new device.</p>
+    <p>It isn't in the Chrome Web Store yet, so you load it yourself. It takes about a minute, and you only do it once. Use a computer with Chrome or Microsoft Edge; this doesn't work on phones.</p>
+    <p><a class="button" id="download" href="feed-resurrection-extension.zip" download>Download the extension (.zip)</a></p>
+
+    <ol class="steps">
+      <li>
+        <strong>Unzip it.</strong> Find <code>feed-resurrection-extension.zip</code> in your Downloads.
+        On Windows, right-click it and choose <em>Extract All</em>. On a Mac, double-click it.
+        You get a folder called <code>feed-resurrection</code>. Move it somewhere you'll keep it, such as Documents.
+        <span class="hint">Don't delete this folder later. The browser runs the extension from it.</span>
+      </li>
+      <li>
+        <strong>Open the extensions page.</strong> Web pages can't open it for you, so copy this address, paste it into the address bar, and press Enter:
+        <span class="copyrow"><code>chrome://extensions</code> <button type="button" class="copy" data-copy="chrome://extensions">Copy</button></span>
+        <span class="copyrow">In Edge, use <code>edge://extensions</code> <button type="button" class="copy" data-copy="edge://extensions">Copy</button></span>
+      </li>
+      <li>
+        <strong>Turn on Developer mode.</strong> In Chrome it's a switch at the top right of that page. In Edge it's a switch on the left side.
+        <span class="hint">This only lets you load extensions from a folder. It doesn't change anything else.</span>
+      </li>
+      <li>
+        <strong>Click "Load unpacked"</strong> (it appears once Developer mode is on) and choose the <code>feed-resurrection</code> folder.
+        Pick the folder itself. Inside it you should see a file called <code>manifest.json</code>.
+      </li>
+      <li>
+        <strong>Done.</strong> A Feed Resurrection page opens. To keep its icon handy, click the puzzle-piece icon next to the address bar, then the pin next to Feed Resurrection.
+      </li>
+    </ol>
+
+    <details class="trouble">
+      <summary>Something went wrong?</summary>
+      <ul>
+        <li><strong>"Manifest file is missing or unreadable":</strong> you chose the wrong folder. Choose the folder that has <code>manifest.json</code> directly inside it.</li>
+        <li><strong>No "Load unpacked" button:</strong> Developer mode is still off. Turn on the switch from step 3.</li>
+        <li><strong>Chrome asks you to turn off developer-mode extensions:</strong> click <em>Keep</em> (or close the message). It appears because the extension isn't from the store.</li>
+        <li><strong>The extension disappeared:</strong> the folder was moved or deleted. Put it back, or repeat step 4.</li>
+        <li><strong>Your work or school computer blocks it:</strong> your administrator has turned off loading extensions. Use a personal computer.</li>
+      </ul>
+    </details>
+
+    <p class="muted small">Sync between your computers is end-to-end encrypted with a key only your devices hold. Google stores ciphertext it cannot read. The one cost is a one-time key transfer when you add a new device: one computer shows a QR code and the other scans it, or you type a short code.</p>
   </section>
 
 </main>

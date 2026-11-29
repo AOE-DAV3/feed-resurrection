@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyBytes, keyToPairingCode, pairingCodeToKey, shortHash, encryptWithPassphrase, decryptWithPassphrase } from '../extension/lib/crypto.js';
-import { writeSync, readSync, merge, emptyState, SyncKeyError, BUDGET_BYTES, PREFIX } from '../extension/lib/sync.js';
+import { writeSync, readSync, merge, mergeMarks, emptyState, SyncKeyError, BUDGET_BYTES, PREFIX } from '../extension/lib/sync.js';
 
 // A stand-in for chrome.storage.sync that enforces Chrome's real limits.
 function fakeSyncArea() {
@@ -27,7 +27,7 @@ async function heavyState(feedCount, readCount) {
   s.updated = 1000;
   for (let i = 0; i < feedCount; i++) s.feeds.push({ url: `https://secret-site-${i}.example.com/feed.xml`, title: `Private Title ${i}`, kind: 'blog', folder: 'Secret folder' });
   s.folders = ['Secret folder'];
-  for (let i = 0; i < readCount; i++) s.read.push(await shortHash(`article-${i}`));
+  for (let i = 0; i < readCount; i++) s.marks.push([await shortHash(`article-${i}`), 1, 29000000 + i]);
   return s;
 }
 
@@ -38,7 +38,7 @@ test('SYNC IS CIPHERTEXT: no plain feed URL, title, folder or hash reaches the s
   const r = await writeSync(area, state, key);
   assert.equal(r.ok, true);
   const everything = JSON.stringify(area.data);
-  for (const needle of ['http', 'secret-site', 'example.com', 'Private Title', 'Secret folder', 'feed.xml', state.read[0], state.read[500]]) {
+  for (const needle of ['http', 'secret-site', 'example.com', 'Private Title', 'Secret folder', 'feed.xml', state.marks[0][0], state.marks[500][0]]) {
     assert.ok(!everything.includes(needle), `plain text leaked: ${needle}`);
   }
   for (const k of Object.keys(area.data)) assert.ok(k.startsWith(PREFIX) && /^fr\.\d+$/.test(k), `unexpected key ${k}`);
@@ -51,7 +51,7 @@ test('round trip with the same key; a different key is refused', async () => {
   await writeSync(area, state, key);
   const back = await readSync(area, key);
   assert.deepEqual(back.feeds, state.feeds);
-  assert.deepEqual(back.read, state.read);
+  assert.deepEqual(back.marks, state.marks);
   await assert.rejects(() => readSync(area, generateKeyBytes()), SyncKeyError);
   assert.equal(await readSync(fakeSyncArea(), key), null);
 });
@@ -60,7 +60,7 @@ test('a heavy reader (50 feeds, 1000 read items) fits comfortably with nothing d
   const area = fakeSyncArea();
   const r = await writeSync(area, await heavyState(50, 1000), generateKeyBytes());
   assert.equal(r.ok, true);
-  assert.equal(r.droppedRead, 0);
+  assert.equal(r.droppedMarks, 0);
   assert.ok(r.bytes < BUDGET_BYTES / 2, `used ${r.bytes} bytes`);
 });
 
@@ -70,12 +70,12 @@ test('when full, oldest read history shrinks, feeds are kept, and the user is to
   const state = await heavyState(40, 12000);
   const r = await writeSync(area, state, key);
   assert.equal(r.ok, true);
-  assert.ok(r.droppedRead > 0);
+  assert.ok(r.droppedMarks > 0);
   assert.match(r.message, /nearly full/);
   assert.match(r.message, /feed list is intact/);
   const back = await readSync(area, key);
   assert.equal(back.feeds.length, 40);
-  assert.deepEqual(back.read, state.read.slice(-back.read.length)); // newest kept
+  assert.deepEqual(back.marks, state.marks.slice(-back.marks.length)); // newest kept
 });
 
 test('if the feed list alone cannot fit, nothing is written and the failure is loud', async () => {
@@ -98,14 +98,21 @@ test('rewriting with a smaller state removes stale chunks', async () => {
   assert.equal((await readSync(area, key)).feeds.length, 2);
 });
 
-test('merge: read marks union, newer structure wins', () => {
-  const a = { feeds: [{ url: 'a' }], folders: [], read: ['x', 'y'], starred: ['s1'], updated: 5 };
-  const b = { feeds: [{ url: 'b' }], folders: ['f'], read: ['y', 'z'], starred: [], updated: 9 };
+test('merge: structure from the newer copy; read/unread marks per article, latest wins', () => {
+  const a = { feeds: [{ url: 'a' }], folders: [], marks: [['x', 1, 10], ['y', 1, 20]], starred: ['s1'], updated: 5 };
+  const b = { feeds: [{ url: 'b' }], folders: ['f'], marks: [['y', 0, 30], ['z', 1, 15]], starred: [], updated: 9 };
   const m = merge(a, b);
   assert.deepEqual(m.feeds, [{ url: 'b' }]);
   assert.deepEqual(m.starred, []);
-  assert.deepEqual([...m.read].sort(), ['x', 'y', 'z']);
+  assert.deepEqual(m.marks, [['x', 1, 10], ['z', 1, 15], ['y', 0, 30]]); // y was un-read later, so unread wins
   assert.equal(m.updated, 9);
+});
+
+test('marking UNREAD propagates: the later action wins in either direction; ties go to read', () => {
+  assert.deepEqual(mergeMarks([['h', 1, 10]], [['h', 0, 11]]), [['h', 0, 11]]);
+  assert.deepEqual(mergeMarks([['h', 0, 12]], [['h', 1, 11]]), [['h', 0, 12]]);
+  assert.deepEqual(mergeMarks([['h', 0, 11]], [['h', 1, 11]]), [['h', 1, 11]]);
+  assert.deepEqual(mergeMarks([], []), []);
 });
 
 test('pairing code round trip, typo detection, tolerant of case and spacing', async () => {

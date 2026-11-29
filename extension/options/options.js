@@ -1,9 +1,11 @@
 import { getPairingCode, adoptPairingCode, isEnabled, setEnabled, pull, pushNow, getStatus } from '../lib/syncer.js';
-import { listFeeds, addFeed, exportEverything, importEverything } from '../lib/store.js';
+import { listFeeds, subscribeAll, exportEverything, importEverything } from '../lib/store.js';
 import { exportOpml, importOpml } from '../lib/opml.js';
 import { encryptWithPassphrase, decryptWithPassphrase } from '../lib/crypto.js';
 import { guessKind } from '../lib/health.js';
 import { refreshAll } from '../lib/refresh.js';
+import { encodeQr, pairingToQrText, qrTextToPairing } from '../lib/qr.js';
+import { qrScanSupport, scanForPairingQr } from '../lib/scan.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,7 +22,7 @@ async function showStatus() {
   const s = await getStatus();
   const node = $('sync-status');
   node.textContent = s ? `${s.message} (${new Date(s.at).toLocaleString()})` : 'Not synced yet.';
-  node.className = s && !s.ok ? 'err' : s && s.droppedRead ? 'warn' : 'muted';
+  node.className = s && !s.ok ? 'err' : s && s.droppedMarks ? 'warn' : 'muted';
 }
 
 (async () => {
@@ -31,23 +33,80 @@ async function showStatus() {
 $('sync-on').addEventListener('change', async (e) => { await setEnabled(e.target.checked); showStatus(); });
 $('sync-now').addEventListener('click', async () => { await pull(); await pushNow(); showStatus(); });
 
+function drawQr(canvas, text) {
+  const { size, modules } = encodeQr(text);
+  const quiet = 4, scale = Math.floor(264 / (size + quiet * 2));
+  const px = (size + quiet * 2) * scale;
+  canvas.width = canvas.height = px;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, px, px);
+  g.fillStyle = '#000';
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (modules[y][x]) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+}
+
 $('show-code').addEventListener('click', async () => {
-  $('code').textContent = await getPairingCode();
+  const code = await getPairingCode();
+  $('code').textContent = code;
+  drawQr($('qr'), pairingToQrText(code));
   $('code-box').hidden = false;
 });
 
-$('adopt').addEventListener('click', async () => {
-  const out = $('adopt-status');
+function hideCode() {
+  $('code-box').hidden = true;
+  $('code').textContent = '';
+  const c = $('qr');
+  c.getContext('2d').clearRect(0, 0, c.width, c.height);
+}
+$('hide-code').addEventListener('click', hideCode);
+
+async function useCode(code, out) {
   try {
-    if (!confirm('Replace this device\'s key with the one from your other computer?')) return;
-    const r = await adoptPairingCode($('code-in').value);
-    out.textContent = r.ok ? 'Done. This device now shares your synced data.' : r.message;
+    if (!confirm("Replace this computer's key with the one from your other computer?")) return;
+    const r = await adoptPairingCode(code);
+    out.textContent = r.ok ? 'Done. This computer now shares your synced data.' : r.message;
     $('code-in').value = '';
     showStatus();
   } catch (e) {
     out.textContent = e.message;
   }
+}
+
+$('adopt').addEventListener('click', () => useCode($('code-in').value, $('adopt-status')));
+
+// Camera scan. Only offered where the browser can really read QR codes; otherwise say so and point to the typed code.
+let scanAbort;
+qrScanSupport().then((s) => {
+  if (!s.ok) {
+    $('scan').disabled = true;
+    $('scan-status').textContent = `${s.reason} Type the pairing code below instead.`;
+  }
 });
+
+$('scan').addEventListener('click', async () => {
+  const status = $('scan-status');
+  scanAbort = new AbortController();
+  $('scan').hidden = true;
+  $('scan-stop').hidden = false;
+  $('scan-video').hidden = false;
+  status.textContent = 'Point the camera at the QR code on your other computer.';
+  try {
+    const text = await scanForPairingQr($('scan-video'), scanAbort.signal);
+    status.textContent = 'Got it.';
+    await useCode(qrTextToPairing(text), status);
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    $('scan').hidden = false;
+    $('scan-stop').hidden = true;
+    $('scan-video').hidden = true;
+  }
+});
+$('scan-stop').addEventListener('click', () => scanAbort?.abort());
+
+// Notifications are off unless this box is ticked.
+chrome.storage.local.get('notifyRevival').then(({ notifyRevival }) => { $('notify-on').checked = notifyRevival === true; });
+$('notify-on').addEventListener('change', (e) => chrome.storage.local.set({ notifyRevival: e.target.checked }));
 
 $('opml-export').addEventListener('click', async () => {
   download('feed-resurrection.opml', exportOpml(await listFeeds()), 'text/x-opml');
@@ -58,18 +117,18 @@ $('opml-import').addEventListener('click', async () => {
   const file = $('opml-file').files[0];
   if (!file) { out.textContent = 'Choose an OPML file first.'; return; }
   try {
-    const have = new Set((await listFeeds()).map((f) => f.url));
-    const found = importOpml(await file.text());
-    let added = 0;
-    for (const f of found) {
-      if (have.has(f.url)) continue;
-      await addFeed({ url: f.url, title: f.title, folder: f.folder, kind: guessKind(f.url, null) });
-      added++;
-    }
-    out.textContent = `Added ${added} feeds (${found.length - added} were already here). Fetching articles…`;
+    const { feeds: found, skipped, repeated } = importOpml(await file.text(), { report: true });
+    const { added, existing } = await subscribeAll(found, (f) => guessKind(f.url, null));
+    const notes = [];
+    if (existing) notes.push(`${existing} you already follow`);
+    if (repeated) notes.push(`${repeated} listed twice in the file`);
+    if (skipped) notes.push(`${skipped} with an address that isn't a web feed`);
+    const tail = notes.length ? ` Left out: ${notes.join(', ')}.` : '';
+    if (!added) { out.textContent = `No new feeds to add.${tail}`; return; }
+    out.textContent = `Added ${added} feeds. Fetching their articles…${tail}`;
     await pushNow();
     await refreshAll();
-    out.textContent = `Added ${added} feeds and fetched their articles.`;
+    out.textContent = `Added ${added} feeds and fetched their articles.${tail}`;
     showStatus();
   } catch (e) {
     out.textContent = e.message;

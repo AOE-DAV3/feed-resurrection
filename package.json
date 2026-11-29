@@ -8,7 +8,11 @@
     "test": "node --test \"test/*.test.js\"",
     "snapshots": "node scripts/snapshot-feeds.mjs",
     "samples": "node scripts/make-sample-snapshots.mjs",
-    "build": "node scripts/build-zip.mjs"
+    "build": "node scripts/build-zip.mjs",
+    "lint": "eslint extension demo/demo.js scripts test",
+    "icons": "node scripts/make-icons.mjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

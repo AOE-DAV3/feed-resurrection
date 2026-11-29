@@ -87,3 +87,23 @@ test('repo root index.html sends visitors to demo/', async () => {
   assert.match(html, /location\.replace\('demo\/'/);
   assert.match(html, /<a href="demo\/">/);
 });
+
+test('graveyard: each entry has the verified year and date, in date order, with a source link', async () => {
+  const html = await readFile(new URL('../demo/index.html', import.meta.url), 'utf8');
+  const section = html.slice(html.indexOf('id="dead"'), html.indexOf('id="two-ways"'));
+  const rows = [...section.matchAll(/<li><span class="year">(\d{4})<\/span><span><strong>([^<]+)<\/strong>(.*?)<\/li>/g)].map((m) => ({ year: m[1], name: m[2], rest: m[3] }));
+  // Verified Nov 2026: Google Reader 1 Jul 2013 (Google, via CNET/Feeder); AOL Reader 3 Jan 2018 (dpa, Impress Watch);
+  // Digg Reader 26 Mar 2018 (Digg, via Wikipedia); Firefox Live Bookmarks removed in Firefox 64, Dec 2018 (Mozilla).
+  assert.deepEqual(rows.map((r) => [r.year, r.name]), [
+    ['2013', 'Google Reader'],
+    ['2018', 'AOL Reader'],
+    ['2018', 'Digg Reader'],
+    ['2018', "Firefox's built-in feed reading"],
+  ]);
+  assert.match(rows[0].rest, /July 1, 2013/);
+  assert.match(rows[1].rest, /January 3, 2018/);
+  assert.match(rows[2].rest, /March 26, 2018/);
+  assert.match(rows[3].rest, /Firefox 64, December 2018/);
+  for (const r of rows) assert.match(r.rest, /<a href="https:\/\/[^"]+">Source/, `${r.name} has no source link`);
+  assert.match(section, /Feed Resurrection brings them back\./);
+});

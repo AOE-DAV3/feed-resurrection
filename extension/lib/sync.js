@@ -10,19 +10,30 @@ export const BUDGET_BYTES = 90000; // chrome.storage.sync allows 102400 in total
 
 export class SyncKeyError extends Error {}
 
-/** The logical state that syncs. Everything here is encrypted before it leaves this module. */
+/**
+ * The logical state that syncs. Everything here is encrypted before it leaves this module.
+ * marks: [hash, v, t] where v is 1 (read) or 0 (unread) and t is minutes since the epoch.
+ * Keeping the unread marks as well as the read ones is what lets "mark unread" travel
+ * between devices. Per article, the mark with the latest t wins.
+ */
 export function emptyState() {
-  return { feeds: [], folders: [], read: [], starred: [], updated: 0 };
+  return { feeds: [], folders: [], marks: [], starred: [], updated: 0 };
 }
 
-function toPayload(state, keepRead, keepStarred) {
+export const nowMinutes = () => Math.floor(Date.now() / 60000);
+
+// One short string per mark: 8 hash chars, one digit, minutes in base 36.
+const encodeMark = ([h, v, t]) => `${h}${v ? 1 : 0}${t.toString(36)}`;
+const decodeMark = (s) => [s.slice(0, 8), s[8] === '1' ? 1 : 0, parseInt(s.slice(9), 36) || 0];
+
+function toPayload(state, keepMarks, keepStarred) {
   return {
-    v: 1,
+    v: 2,
     ts: state.updated,
     feeds: state.feeds.map((f) => ({ u: f.url, t: f.title || '', k: f.kind || 'blog', f: f.folder || '' })),
     folders: state.folders,
     // arrays are ordered oldest -> newest, so we keep the tail
-    read: keepRead ? state.read.slice(-keepRead) : [],
+    marks: keepMarks ? state.marks.slice(-keepMarks).map(encodeMark) : [],
     starred: keepStarred ? state.starred.slice(-keepStarred) : [],
   };
 }
@@ -31,7 +42,7 @@ function fromPayload(p) {
   return {
     feeds: (p.feeds || []).map((f) => ({ url: f.u, title: f.t, kind: f.k, folder: f.f })),
     folders: p.folders || [],
-    read: p.read || [],
+    marks: (p.marks || []).map(decodeMark),
     starred: p.starred || [],
     updated: p.ts || 0,
   };
@@ -49,40 +60,40 @@ function sizeOf(items) {
 }
 
 /**
- * Encrypt the state and cut it into chunks, shrinking the oldest read history first
+ * Encrypt the state and cut it into chunks, shrinking the oldest marks first
  * until it fits the budget. The feed list is never shrunk.
  */
 export async function pack(state, keyBytes, budget = BUDGET_BYTES) {
-  const attempt = async (r, s) => {
-    const items = chunkItems(await sealJson(keyBytes, toPayload(state, r, s)));
+  const attempt = async (m, s) => {
+    const items = chunkItems(await sealJson(keyBytes, toPayload(state, m, s)));
     return { items, bytes: sizeOf(items) };
   };
 
-  let keepRead = state.read.length;
+  let keepMarks = state.marks.length;
   let keepStarred = state.starred.length;
-  let best = await attempt(keepRead, keepStarred);
+  let best = await attempt(keepMarks, keepStarred);
 
   if (best.bytes > budget) {
-    // Binary search the largest read history that fits.
-    let lo = 0, hi = keepRead, found = null;
+    // Binary search the largest mark history that fits.
+    let lo = 0, hi = keepMarks, found = null;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       const a = await attempt(mid, keepStarred);
       if (a.bytes <= budget) { found = { mid, a }; lo = mid + 1; } else hi = mid - 1;
     }
     if (found) {
-      keepRead = found.mid;
+      keepMarks = found.mid;
       best = found.a;
     } else {
-      // Even with no read history it does not fit: trim starred, newest kept.
-      keepRead = 0;
+      // Even with no marks it does not fit: trim starred, newest kept.
+      keepMarks = 0;
       lo = 0; hi = keepStarred;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         const a = await attempt(0, mid);
         if (a.bytes <= budget) { found = { mid, a }; lo = mid + 1; } else hi = mid - 1;
       }
-      if (!found) return { fits: false, bytes: (await attempt(0, 0)).bytes, droppedRead: state.read.length, droppedStarred: state.starred.length };
+      if (!found) return { fits: false, bytes: (await attempt(0, 0)).bytes, droppedMarks: state.marks.length, droppedStarred: state.starred.length };
       keepStarred = found.mid;
       best = found.a;
     }
@@ -91,7 +102,7 @@ export async function pack(state, keyBytes, budget = BUDGET_BYTES) {
     fits: true,
     items: best.items,
     bytes: best.bytes,
-    droppedRead: state.read.length - keepRead,
+    droppedMarks: state.marks.length - keepMarks,
     droppedStarred: state.starred.length - keepStarred,
   };
 }
@@ -99,19 +110,20 @@ export async function pack(state, keyBytes, budget = BUDGET_BYTES) {
 /** Plain-words status for the settings page. Never silent about trimming or failure. */
 export function describe(result) {
   if (!result.ok) return result.message;
-  const parts = ['Synced'];
-  if (result.droppedRead || result.droppedStarred) {
+  if (result.droppedMarks || result.droppedStarred) {
     const bits = [];
-    if (result.droppedRead) bits.push(`the oldest ${result.droppedRead} read marks`);
+    if (result.droppedMarks) bits.push(`the oldest ${result.droppedMarks} read/unread marks`);
     if (result.droppedStarred) bits.push(`the oldest ${result.droppedStarred} stars`);
     return `Sync is nearly full, so ${bits.join(' and ')} were left out of the synced copy. Your feed list is intact, and everything is still on this device.`;
   }
-  return parts[0] + '.';
+  return 'Synced.';
 }
+
+const isQuotaError = (e) => /quota|MAX_ITEMS|MAX_WRITE/i.test(String(e?.message || e));
 
 /** Encrypt, then write to the sync store. `area` is chrome.storage.sync (or a test double). */
 export async function writeSync(area, state, keyBytes) {
-  const packed = await pack(state, keyBytes);
+  let packed = await pack(state, keyBytes);
   if (!packed.fits) {
     return {
       ok: false,
@@ -119,21 +131,39 @@ export async function writeSync(area, state, keyBytes) {
     };
   }
   const existing = await area.get(null);
-  const stale = Object.keys(existing).filter((k) => k.startsWith(PREFIX) && !(k in packed.items));
-  try {
-    await area.set(packed.items);
-  } catch {
-    // Old chunks plus new chunks may briefly exceed the quota. Clear ours and retry once.
+  const previous = Object.fromEntries(Object.entries(existing).filter(([k]) => k.startsWith(PREFIX)));
+  let removedPrevious = false;
+  let lastError;
+
+  // If Chrome says the store is full, make room: first by clearing our old copy, then by
+  // shrinking the oldest read/unread marks further. The feed list itself is never shrunk.
+  for (const share of [1, 1, 0.75, 0.5, 0.25, 0.1]) {
+    if (share < 1) {
+      packed = await pack(state, keyBytes, Math.floor(BUDGET_BYTES * share));
+      if (!packed.fits) break;
+    }
     try {
-      if (stale.length) await area.remove(stale);
       await area.set(packed.items);
-      stale.length = 0;
-    } catch (e2) {
-      return { ok: false, message: `Sync failed: ${e2.message || e2}. Your data is safe on this device.` };
+      lastError = null;
+      break;
+    } catch (e) {
+      lastError = e;
+      if (!isQuotaError(e)) break;
+      if (!removedPrevious && Object.keys(previous).length) {
+        await area.remove(Object.keys(previous)); // our own old chunks may be what's in the way
+        removedPrevious = true;
+      }
     }
   }
-  if (stale.length) await area.remove(stale);
-  const result = { ok: true, droppedRead: packed.droppedRead, droppedStarred: packed.droppedStarred, bytes: packed.bytes };
+
+  if (lastError) {
+    // Put the previous synced copy back, so a failed write never leaves the other devices with nothing.
+    if (removedPrevious) { try { await area.set(previous); } catch { /* local data is intact regardless */ } }
+    return { ok: false, message: `Sync failed: ${lastError.message || lastError}. Your data is safe on this device, and the last synced copy was kept.` };
+  }
+  const stale = Object.keys(previous).filter((k) => !(k in packed.items));
+  if (stale.length && !removedPrevious) await area.remove(stale);
+  const result = { ok: true, droppedMarks: packed.droppedMarks, droppedStarred: packed.droppedStarred, bytes: packed.bytes };
   result.message = describe(result);
   return result;
 }
@@ -153,18 +183,30 @@ export async function readSync(area, keyBytes) {
 }
 
 /**
+ * Merge read/unread marks. Per article the latest mark wins, so reading on one device and
+ * un-reading on another settles on whichever happened last. On a tie, "read" wins.
+ */
+export function mergeMarks(a, b) {
+  const best = new Map();
+  for (const m of [...a, ...b]) {
+    const cur = best.get(m[0]);
+    if (!cur || m[2] > cur[2] || (m[2] === cur[2] && m[1] > cur[1])) best.set(m[0], m);
+  }
+  return [...best.values()].sort((x, y) => x[2] - y[2]);
+}
+
+/**
  * Merge a remote copy into the local one.
  * Feed list, folders and stars: the copy with the newer `updated` wins (`updated` only moves when
- * those change, not on read marks). Read marks: union, so nothing read is lost.
+ * those change, not on read marks). Read/unread marks: merged per article, latest mark wins.
  */
 export function merge(local, remote) {
   if (!remote) return local;
   const newer = remote.updated > local.updated ? remote : local;
-  const union = (a, b) => [...new Set([...a, ...b])];
   return {
     feeds: newer.feeds,
     folders: newer.folders,
-    read: union(remote.read, local.read),
+    marks: mergeMarks(remote.marks, local.marks),
     starred: newer.starred,
     updated: Math.max(local.updated, remote.updated),
   };

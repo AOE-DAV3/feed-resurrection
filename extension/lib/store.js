@@ -1,6 +1,6 @@
 // Local storage in IndexedDB. Everything the reader needs is saved here, so it all works offline.
 import { shortHash } from './crypto.js';
-import { emptyState } from './sync.js';
+import { emptyState, nowMinutes, mergeMarks } from './sync.js';
 
 const DB_NAME = 'feed-resurrection';
 const KEEP_PER_FEED = 300;
@@ -42,7 +42,27 @@ const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result)
 
 async function getMeta() {
   const m = await run(['meta'], 'readonly', (tx) => req(tx.objectStore('meta').get('state')));
-  return m || { key: 'state', folders: [], read: [], starred: [], updated: 0 };
+  const meta = m || { key: 'state', folders: [], marks: {}, starred: [], updated: 0 };
+  if (!meta.marks) meta.marks = {};
+  if (meta.read) { // older shape: a plain list of read hashes
+    for (const h of meta.read) if (!meta.marks[h]) meta.marks[h] = [1, 1];
+    delete meta.read;
+  }
+  return meta;
+}
+
+const readSet = (meta) => new Set(Object.entries(meta.marks).filter(([, v]) => v[0] === 1).map(([h]) => h));
+const marksToList = (marks) => Object.entries(marks).map(([h, [v, t]]) => [h, v, t]).sort((a, b) => a[2] - b[2]);
+const listToMarks = (list) => Object.fromEntries(list.map(([h, v, t]) => [h, [v, t]]));
+
+/** Test hook: forget the open database handle so a different (fake) database can be used. */
+export function _resetDb() { dbp = undefined; }
+
+/** Date of the newest saved article of a feed, or null if none are saved. */
+export async function latestDate(feedUrl) {
+  const rows = await run(['articles'], 'readonly', (tx) => req(tx.objectStore('articles').index('feed').getAll(feedUrl)));
+  const dates = rows.map((a) => a.date).filter((d) => typeof d === 'number');
+  return dates.length ? Math.max(...dates) : null;
 }
 
 async function putMeta(m) {
@@ -62,6 +82,22 @@ export async function addFeed({ url, title = '', kind = 'blog', folder = '', sit
   m.updated = Date.now();
   await putMeta(m);
   await run(['feeds'], 'readwrite', (tx) => req(tx.objectStore('feeds').put({ url, title, kind, folder, siteUrl, lastFetched: 0, lastError: '' })));
+}
+
+/**
+ * Subscribe to a list of feeds (from an OPML import). Feeds the user already follows are left exactly
+ * as they are: their kind, folder and title are the user's choices, not the file's.
+ */
+export async function subscribeAll(list, kindFor = () => 'blog') {
+  const have = new Set((await listFeeds()).map((f) => f.url));
+  let added = 0, existing = 0;
+  for (const f of list) {
+    if (have.has(f.url)) { existing++; continue; }
+    await addFeed({ url: f.url, title: f.title || '', folder: f.folder || '', kind: kindFor(f) });
+    have.add(f.url);
+    added++;
+  }
+  return { added, existing };
 }
 
 export async function updateFeed(url, patch) {
@@ -146,7 +182,7 @@ export async function listArticles({ feed, folder, unread, starred, query, limit
     getMeta(),
     listFeeds(),
   ]);
-  const read = new Set(meta.read);
+  const read = readSet(meta);
   const stars = new Set(meta.starred);
   const inFolder = folder ? new Set(feeds.filter((f) => f.folder === folder).map((f) => f.url)) : null;
   const terms = query ? query.toLowerCase().split(/\s+/).filter(Boolean) : [];
@@ -160,18 +196,20 @@ export async function listArticles({ feed, folder, unread, starred, query, limit
     .map((a) => ({ ...a, read: read.has(a.id), starred: stars.has(a.id) }));
 }
 
+/** Mark read or unread. Both are recorded with a time, so both travel between devices. */
 export async function setRead(id, value) {
   const m = await getMeta();
-  const has = m.read.includes(id);
-  if (value && !has) m.read.push(id);
-  if (!value && has) m.read = m.read.filter((x) => x !== id);
+  const cur = m.marks[id];
+  if (cur ? cur[0] === (value ? 1 : 0) : !value) return; // nothing changed
+  // strictly newer than this article's previous mark, even within the same minute
+  m.marks[id] = [value ? 1 : 0, Math.max(nowMinutes(), cur ? cur[1] + 1 : 0)];
   await putMeta(m);
 }
 
 export async function markAllRead(ids) {
   const m = await getMeta();
-  const have = new Set(m.read);
-  for (const id of ids) if (!have.has(id)) m.read.push(id);
+  const t = nowMinutes();
+  for (const id of ids) if (!m.marks[id] || m.marks[id][0] !== 1) m.marks[id] = [1, t];
   await putMeta(m);
 }
 
@@ -189,7 +227,7 @@ export async function unreadCounts() {
     run(['articles'], 'readonly', (tx) => req(tx.objectStore('articles').getAll())),
     getMeta(),
   ]);
-  const read = new Set(meta.read);
+  const read = readSet(meta);
   const counts = {};
   for (const a of all) if (!read.has(a.id)) counts[a.feed] = (counts[a.feed] || 0) + 1;
   return counts;
@@ -199,7 +237,7 @@ export async function unreadCounts() {
 
 export async function getSyncState() {
   const [feeds, m] = await Promise.all([listFeeds(), getMeta()]);
-  return { feeds, folders: m.folders, read: m.read, starred: m.starred, updated: m.updated };
+  return { feeds, folders: m.folders, marks: marksToList(m.marks), starred: m.starred, updated: m.updated };
 }
 
 /** Make local feeds match a merged state. Articles of feeds that disappeared are removed. */
@@ -220,7 +258,7 @@ export async function applySyncState(state) {
       tx.objectStore('feeds').put({ siteUrl: '', lastFetched: 0, lastError: '', ...cur, url: f.url, title: f.title || cur?.title || '', kind: f.kind, folder: f.folder });
     }
   });
-  await putMeta({ key: 'state', folders: state.folders, read: state.read, starred: state.starred, updated: state.updated });
+  await putMeta({ key: 'state', folders: state.folders, marks: listToMarks(state.marks), starred: state.starred, updated: state.updated });
 }
 
 // ---- backup ---------------------------------------------------------------------------------
@@ -239,7 +277,7 @@ export async function importEverything(data) {
   const merged = {
     feeds: [...feedMap.values()],
     folders: [...new Set([...cur.folders, ...(data.folders || [])])],
-    read: [...new Set([...(data.read || []), ...cur.read])],
+    marks: mergeMarks(data.marks || (data.read || []).map((h) => [h, 1, 1]), cur.marks),
     starred: [...new Set([...cur.starred, ...(data.starred || [])])],
     updated: Date.now(),
   };

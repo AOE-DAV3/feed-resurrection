@@ -146,7 +146,9 @@ function showStory(entry, live) {
   const summary = plain(item.html);
   $('reader-summary').textContent = summary.length > 220 ? summary.slice(0, 217) + '…' : summary;
   const how = live ? 'fetched live just now' : `saved in this page on ${day.format(entry.asOf)}`;
-  $('story-source').textContent = `The headline is a real item from the ${entry.name} feed, ${how}.${entry.synthetic ? ' (Placeholder data for now.)' : ''}`;
+  $('story-source').textContent = entry.synthetic && !live
+    ? `The headline comes from the saved ${entry.name} sample, which is placeholder data until real snapshots are captured.`
+    : `The headline is a real item from the ${entry.name} feed, ${how}.`;
 }
 
 async function loadStory() {
@@ -179,6 +181,23 @@ async function wireVideo() {
   $('video-fallback').hidden = true;
 }
 
+// ---- install: copy buttons ---------------------------------------------------------------
+
+function wireCopyButtons() {
+  for (const btn of document.querySelectorAll('button.copy')) {
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.copy;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Select and copy it';
+      }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+    });
+  }
+}
+
 // ---- go -------------------------------------------------------------------------------------
 
 $('check-form').addEventListener('submit', onSubmit);
@@ -201,3 +220,4 @@ $('check-status').textContent = `${first.name}: scored from the saved snapshot t
 suggestNext();
 loadStory();
 wireVideo();
+wireCopyButtons();

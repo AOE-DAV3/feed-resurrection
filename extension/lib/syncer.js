@@ -1,7 +1,7 @@
 // Glue between the local store, the device key and chrome.storage.sync.
 // The device key lives in chrome.storage.local ONLY. It is never written to the sync store.
 import { generateKeyBytes, bytesToB64, b64ToBytes, keyToPairingCode, pairingCodeToKey, shortHash } from './crypto.js';
-import { writeSync, readSync, merge, SyncKeyError } from './sync.js';
+import { writeSync, readSync, merge, mergeMarks, SyncKeyError } from './sync.js';
 import { getSyncState, applySyncState } from './store.js';
 
 const L = () => chrome.storage.local;
@@ -19,11 +19,38 @@ export async function getPairingCode() {
   return keyToPairingCode(await ensureKey());
 }
 
-/** Adopt another device's key (the one-time transfer), then pull its data. */
+/**
+ * Adopt another device's key (the one-time transfer), then join its data.
+ * Joining is a union: the synced feed list is kept whole, and feeds that exist only on this
+ * computer are added to it. A plain "newest copy wins" merge here would let a freshly installed
+ * computer replace the user's real feed list with its own, on every device.
+ */
 export async function adoptPairingCode(code) {
   const key = await pairingCodeToKey(code);
   await L().set({ deviceKey: bytesToB64(key), lastPushedFp: '' });
-  return pull();
+  if (!(await isEnabled())) return { ok: true, message: 'Key saved. Sync is off on this computer.' };
+  try {
+    const remote = await readSync(chrome.storage.sync, key);
+    if (!remote) return push(await getSyncState());
+    await applySyncState(join(await getSyncState(), remote));
+    return push(await getSyncState());
+  } catch (e) {
+    const message = e instanceof SyncKeyError ? e.message : `Sync failed: ${e.message}. Your data is safe on this device.`;
+    return setStatus({ ok: false, message });
+  }
+}
+
+/** Union of two copies. The synced copy's details win for a feed both have. */
+export function join(local, remote) {
+  const feeds = new Map(local.feeds.map((f) => [f.url, f]));
+  for (const f of remote.feeds) feeds.set(f.url, { ...feeds.get(f.url), ...f });
+  return {
+    feeds: [...feeds.values()],
+    folders: [...new Set([...remote.folders, ...local.folders])],
+    marks: mergeMarks(remote.marks, local.marks),
+    starred: [...new Set([...remote.starred, ...local.starred])],
+    updated: Math.max(Date.now(), local.updated + 1, remote.updated + 1), // the joined list is now the newest
+  };
 }
 
 export async function isEnabled() {
@@ -37,12 +64,12 @@ export async function setEnabled(on) {
 }
 
 async function setStatus(result) {
-  await L().set({ syncStatus: { ok: !!result.ok, message: result.message, at: Date.now(), droppedRead: result.droppedRead || 0 } });
+  await L().set({ syncStatus: { ok: !!result.ok, message: result.message, at: Date.now(), droppedMarks: result.droppedMarks || 0 } });
   return result;
 }
 
 async function fingerprint(state) {
-  return shortHash(JSON.stringify([state.feeds.map((f) => [f.url, f.kind, f.folder]), state.folders, state.starred, [...state.read].sort()]));
+  return shortHash(JSON.stringify([state.feeds.map((f) => [f.url, f.kind, f.folder]), state.folders, state.starred, [...state.marks].sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
 }
 
 async function push(state) {
