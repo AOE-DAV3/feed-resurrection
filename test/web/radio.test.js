@@ -346,3 +346,113 @@ test('radio page: an empty edition, no voices and no speech at all are said in p
     assert.equal(none.byId('radio-status').textContent, NO_SPEECH);
   } finally { none.restore(); }
 });
+
+// ---- feature 4: listen on each open article -------------------------------------------------------
+
+const squashText = (t) => t.replace(/\s+/g, ' ').trim();
+const openFirst = async (byId, i = 0) => { await byId('reader-list').children[i].find('button')[0].click(); return byId('article'); };
+
+test('radio article: Listen reads the open article as shown, feed text first, then the full text after "Read full article"', async () => {
+  const s = fakeSpeech();
+  const { byId, app, fetched, restore } = await bootWithSpeech(s);
+  try {
+    const article = await openFirst(byId);
+    const a = app.entries[0].articles.find((x) => x.title === article.find('h3')[0].textContent);
+    const listen = article.find('button', 'Listen')[0];
+    assert.ok(listen, 'the actions row has Listen');
+    assert.deepEqual(listen.parentNode.children.map((b) => b.textContent).slice(0, 3), ['Mark unread', 'Save for later', 'Listen']);
+    await listen.click();
+    while (s.current) s.done();
+    const feedRead = s.spoken.map((x) => x.text);
+    assert.equal(feedRead[0], a.title, 'the headline first');
+    assert.equal(squashText(feedRead.slice(1).join(' ')), squashText(articleScript(a.title, plainText(a.html))[1] || ''), 'then the feed text, all of it');
+    assert.equal(article.all().find((n) => n.getAttribute?.('role') === 'status' && n.textContent === 'Finished.')?.textContent, 'Finished.');
+    assert.deepEqual(fetched, [], 'no network request for speech');
+
+    // the full article: Listen now reads the extracted text that replaced the body
+    const para = (i) => `<p>Full story paragraph ${i}, from the publisher's own page, long enough to count as the article itself.</p>`;
+    const page = `<html><head><title>x</title></head><body><nav><a href="/">Home</a></nav><article>${[1, 2, 3, 4, 5].map(para).join('')}</article></body></html>`;
+    globalThis.fetch = async (url) => ({ ok: true, status: 200, url, headers: { get: (h) => (h.toLowerCase() === 'content-type' ? 'text/html' : null) }, text: async () => page });
+    await article.find('button', 'Read full article')[0].click();
+    assert.match(article.textContent, /Full article, cleaned of navigation and clutter\./);
+    const n = s.spoken.length;
+    await article.find('button', 'Listen')[0].click();
+    while (s.current) s.done();
+    const fullRead = s.spoken.slice(n).map((x) => x.text).join(' ');
+    assert.ok(fullRead.includes('Full story paragraph 5'), 'the extracted full text is read');
+    assert.ok(!fullRead.includes('Home'), 'not the navigation');
+  } finally { restore(); }
+});
+
+test('radio article: Pause, Resume and Stop on the article; another article, Mark unread or the edition stop it; one thing speaks at a time', async () => {
+  const s = fakeSpeech();
+  const { byId, restore } = await bootWithSpeech(s);
+  try {
+    let article = await openFirst(byId);
+    const btn = () => byId('article').find('button').find((b) => /^(Listen|Pause reading|Resume reading)$/.test(b.textContent));
+    const stopBtn = () => byId('article').find('button', 'Stop')[0];
+    assert.equal(stopBtn().hidden, true);
+    await btn().click();
+    assert.equal(btn().textContent, 'Pause reading');
+    assert.equal(stopBtn().hidden, false);
+    await btn().click();
+    assert.equal(btn().textContent, 'Resume reading');
+    assert.ok(byId('article').textContent.includes('Paused.'));
+    await btn().click();
+    assert.equal(btn().textContent, 'Pause reading');
+    await stopBtn().click();
+    assert.equal(btn().textContent, 'Listen');
+    assert.ok(byId('article').textContent.includes('Stopped.'));
+
+    // saving re-draws the same article: the reading carries on
+    await btn().click();
+    const reading = s.current;
+    await byId('article').find('button', 'Save for later')[0].click();
+    assert.equal(s.current, reading, 'redrawing the same article does not stop it');
+    assert.equal(btn().textContent, 'Pause reading');
+
+    // opening another article stops it
+    const cancels = s.cancels;
+    article = await openFirst(byId, 1);
+    assert.ok(s.cancels > cancels);
+    assert.equal(s.current, null);
+    assert.equal(btn().textContent, 'Listen');
+
+    // Mark unread closes the article and stops it
+    await btn().click();
+    assert.ok(s.current);
+    await article.find('button', 'Mark unread')[0].click();
+    assert.equal(s.current, null);
+    assert.equal(byId('article').children.length, 0);
+
+    // the edition stops the article, and the article stops the edition
+    article = await openFirst(byId, 2);
+    await btn().click();
+    const articleHead = s.current.text;
+    await byId('radio-listen').click();
+    assert.notEqual(s.current.text, articleHead);
+    assert.match(byId('radio-status').textContent, /^Reading 1 of /);
+    assert.equal(btn().textContent, 'Listen', 'the article button knows it was stopped');
+    await btn().click();
+    assert.equal(byId('radio-status').textContent, '', 'the briefing line clears when the article takes over');
+    assert.equal(byId('radio-pause').disabled, true);
+    assert.equal(s.queue.length, 0, 'nothing piles up in the browser queue');
+  } finally { restore(); }
+});
+
+test('radio article: a resurrected article reads its archived feed text, and its dead site is never fetched', async () => {
+  const s = fakeSpeech();
+  const { byId, app, fetched, restore } = await bootWithSpeech(s);
+  try {
+    const grave = byId('graveyard-list').children.find((li) => li.textContent.startsWith('AllThingsD'));
+    await grave.find('button', 'Read its last 10 posts')[0].click();
+    await byId('reader-list').children[0].find('button')[0].click();
+    const a = app.raised[0].articles[0];
+    await byId('article').find('button', 'Listen')[0].click();
+    while (s.current) s.done();
+    assert.equal(s.spoken[0].text, 'You Say Goodbye and We Say Hello');
+    assert.equal(squashText(s.spoken.slice(1).map((x) => x.text).join(' ')), squashText(articleScript(a.title, plainText(a.html))[1]));
+    assert.ok(s.spoken.some((x) => x.text.includes('This is the last day of the All Things Digital site')));
+    assert.deepEqual(fetched, []);
+  } finally { restore(); }
+});

@@ -14,7 +14,7 @@ import { readingMinutes } from '../core/readtime.js';
 import { encryptWithPassphrase, decryptWithPassphrase, RESURRECT_FORMAT } from '../core/crypto.js';
 import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
-import { createPlayer, editionParts } from './radio.js';
+import { createPlayer, editionParts, articleScript } from './radio.js';
 import { mountThemePicker } from './theme.js';
 import { loadVault, deathLine, longDate, articleArchiveUrl, feedArchiveUrl } from '../core/wayback.js';
 import { autopsyView, certificateView, badge, archiveLink } from '../core/graveyardview.js';
@@ -75,7 +75,7 @@ export function removeEntry(id) {
   const i = entries.findIndex((e) => e.id === id);
   if (i < 0) return false;
   entries.splice(i, 1);
-  if (openId && openId.startsWith(`${id}|`)) { openId = null; clear($('article')); }
+  if (openId && openId.startsWith(`${id}|`)) { stopArticleSpeech(); openId = null; articleRadio = null; clear($('article')); }
   filter = 'all';
   renderAll();
   return true;
@@ -190,6 +190,8 @@ function openArticle(id, { focus = true } = {}) {
   if (!articleById(id) && id.startsWith(WAYBACK_ID)) raise(id.slice(WAYBACK_ID.length).split('|')[0]);
   const a = articleById(id);
   if (!a) return false;
+  if (speaking?.kind === 'article' && speaking.id !== id) stopArticleSpeech(); // another article: stop reading the old one
+  shown = { id, text: plainText(a.html || '') }; // the view below shows the feed text again
   openId = id;
   state.setRead(id, true);
   const box = clear($('article'));
@@ -198,17 +200,24 @@ function openArticle(id, { focus = true } = {}) {
   const status = el('p', { class: 'status', role: 'status' });
   const href = safeHref(a.link);
   const title = el('h3', { tabindex: '-1' }, a.title);
+  const listen = el('button', { type: 'button', onclick: () => onArticleListen(a) }, 'Listen');
+  const stopListening = el('button', { type: 'button', hidden: true, onclick: () => stopArticleSpeech() }, 'Stop');
+  articleRadio = { id, listen, stop: stopListening, status: el('p', { class: 'status', role: 'status' }) };
+  renderArticleRadio();
   box.append(
     title,
     el('p', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a)].join(' · '), a.resurrected ? [' ', badge()] : null),
     el('div', { class: 'actions' },
-      el('button', { type: 'button', onclick: () => { state.setRead(id, false); openId = null; clear($('article')); renderAll(); } }, 'Mark unread'),
+      el('button', { type: 'button', onclick: () => { stopArticleSpeech(); state.setRead(id, false); openId = null; articleRadio = null; clear($('article')); renderAll(); } }, 'Mark unread'),
       el('button', { type: 'button', onclick: () => { if (state.isSaved(id)) state.unsave(id); else state.save(a.resurrected ? { ...a, link: a.archived || '' } : a); openArticle(id, { focus: false }); } }, state.isSaved(id) ? 'Remove from vault' : 'Save for later'),
       // a dead site's own address is gone or now belongs to someone else: never fetch or link it
+      listen,
+      stopListening,
       href !== '#' && !a.resurrected ? el('button', { type: 'button', onclick: () => readFull(a, body, status) }, 'Read full article') : null,
       href !== '#' && !a.resurrected ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Open original') : null,
       a.resurrected ? archiveLink(a.archived, 'Open the archived copy', { describe: a.title }) : null),
     status,
+    articleRadio.status,
     body);
   renderAll();
   if (focus) { box.scrollIntoView?.({ block: 'start' }); title.focus?.(); }
@@ -224,6 +233,7 @@ async function readFull(a, body, status) {
     if (!x.ok) { status.textContent = `Couldn't get the full article. ${x.reason} The feed's version is shown below.`; return; }
     if (x.same) { status.textContent = 'The feed already includes this article in full.'; return; }
     clear(body).append(sanitizeHtml(x.html, r.url));
+    if (openId === a.id) shown = { id: a.id, text: x.text }; // Listen now reads the full text shown
     status.textContent = 'Full article, cleaned of navigation and clutter.';
   } catch (e) {
     const hint = /Couldn't reach/.test(e.message) ? ' A web page often isn\'t allowed to read other sites at all; the extension is.' : '';
@@ -285,7 +295,8 @@ function renderRadio(c = { state: player.state, part: 0, message: player.message
   else if (edition) {
     const i = speaking.owner[c.part] ?? 0;
     $('radio-status').textContent = c.message || (c.state === 'playing' ? `Reading ${i + 1} of ${speaking.titles.length}: ${speaking.titles[i]}` : '');
-  }
+  } else if (speaking) $('radio-status').textContent = '';
+  renderArticleRadio(c);
 }
 
 /** Listen: read the current edition, headline and first lines, in edition order. */
@@ -296,6 +307,35 @@ export async function listenToEdition() {
   speaking = { kind: 'edition', owner: parts.flatMap((p, i) => p.map(() => i)), titles: ed.items.map((a) => a.title) };
   player.setRate($('radio-rate').value);
   return player.play(parts.flat());
+}
+
+// ---- Ghost Radio: the open article read aloud ------------------------------------------------------
+
+/** The open article's text as shown: its feed text, or the full text once "Read full article" worked. */
+let shown = { id: null, text: '' };
+/** The open article's Listen controls: { id, listen, stop, status }. */
+let articleRadio = null;
+
+function renderArticleRadio(c = { state: player.state, message: player.message }) {
+  if (!articleRadio) return;
+  const mine = speaking?.kind === 'article' && speaking.id === articleRadio.id;
+  articleRadio.listen.textContent = mine && c.state === 'playing' ? 'Pause reading' : mine && c.state === 'paused' ? 'Resume reading' : 'Listen';
+  articleRadio.stop.hidden = !(mine && c.state !== 'idle');
+  articleRadio.status.textContent = mine ? c.message || (c.state === 'playing' ? 'Reading the article aloud.' : '') : '';
+}
+
+/** Listen on the open article: start reading what is shown; pressed again, pause or resume. */
+export function onArticleListen(a) {
+  if (speaking?.kind === 'article' && speaking.id === a.id && player.state === 'playing') { player.pause(); return null; }
+  if (speaking?.kind === 'article' && speaking.id === a.id && player.state === 'paused') { player.resume(); return null; }
+  speaking = { kind: 'article', id: a.id };
+  player.setRate($('radio-rate').value);
+  return player.play(articleScript(a.title, shown.id === a.id ? shown.text : plainText(a.html || '')));
+}
+
+/** Stop the open article's reading (the edition briefing is left alone). */
+function stopArticleSpeech() {
+  if (speaking?.kind === 'article' && player.state !== 'idle') player.stop();
 }
 
 function onRadioPause() {
