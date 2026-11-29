@@ -16,7 +16,7 @@ import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
 import { mountThemePicker } from './theme.js';
 import { loadVault, deathLine, longDate } from '../core/wayback.js';
-import { autopsyView } from '../core/graveyardview.js';
+import { autopsyView, certificateView, badge } from '../core/graveyardview.js';
 
 const $ = (id) => document.getElementById(id);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -181,7 +181,7 @@ function renderReader() {
   clear($('reader-list')).append(...list.map((a) => el('li', { class: state.isRead(a.id) ? 'read' : 'unread' },
     el('button', { type: 'button', class: 'article-link', onclick: () => openArticle(a.id) },
       el('span', { class: 't' }, a.title),
-      el('span', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a), state.isRead(a.id) ? 'read' : 'unread'].join(' · '))))));
+      el('span', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a), state.isRead(a.id) ? 'read' : 'unread'].join(' · '), a.resurrected ? [' ', badge()] : null)))));
 }
 
 function openArticle(id, { focus = true } = {}) {
@@ -199,7 +199,7 @@ function openArticle(id, { focus = true } = {}) {
   const title = el('h3', { tabindex: '-1' }, a.title);
   box.append(
     title,
-    el('p', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a)].join(' · ')),
+    el('p', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a)].join(' · '), a.resurrected ? [' ', badge()] : null),
     el('div', { class: 'actions' },
       el('button', { type: 'button', onclick: () => { state.setRead(id, false); openId = null; clear($('article')); renderAll(); } }, 'Mark unread'),
       el('button', { type: 'button', onclick: () => { if (state.isSaved(id)) state.unsave(id); else state.save(a); openArticle(id, { focus: false }); } }, state.isSaved(id) ? 'Remove from vault' : 'Save for later'),
@@ -387,11 +387,12 @@ function renderGraveyard() {
   note.textContent = `Blogs that stopped publishing, readable again. Their feeds were saved from the Wayback Machine (web.archive.org) and are bundled with this page: this collection was put together on ${longDate(graveyard.capturedAt)}. Nothing here is fetched from the archive while you read.`;
   const byDeath = [...graveyard.feeds].sort((a, b) => a.deathYear - b.deathYear || a.name.localeCompare(b.name));
   list.append(...byDeath.map((f) => el('li', { class: 'grave' },
-    el('h3', {}, f.name),
+    el('h3', {}, f.name, ' ', badge()),
     el('p', { class: 'death' }, deathLine(f)),
     el('div', { class: 'actions' },
       el('button', { type: 'button', 'aria-label': `Read the ${f.postCount} posts brought back from ${f.name}`, onclick: () => openDeadFeed(f.id) }, `Read its last ${f.postCount} posts`)),
-    el('details', { class: 'report' }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)))));
+    el('details', { class: 'report' }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)),
+    el('details', { class: 'report' }, el('summary', {}, `Resurrection certificate: ${f.name}`), certificateView(f)))));
 }
 
 // ---- go -----------------------------------------------------------------------------------------

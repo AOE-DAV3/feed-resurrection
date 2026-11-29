@@ -79,3 +79,16 @@ export function autopsy(f, { now = Date.now() } = {}) {
   lines.push({ key: 'health-today', text: `The same copy judged today: ${today.score}/100, ${today.verdict}.` });
   return { lines, atCapture, today };
 }
+
+/** The resurrection certificate: the feed's name, then [label, value] rows, then one plain line. */
+export function certificate(f) {
+  const last = toMs(f.lastPostDate);
+  const early = f.deathYear && new Date(last).getUTCFullYear() !== f.deathYear;
+  const rows = [];
+  if (f.deathYear) rows.push(['Died', String(f.deathYear)]);
+  rows.push([early || !f.deathYear ? 'Newest post in the archive copy' : 'Last post', longDate(last)]);
+  if (f.farewellPost) rows.push(['Said goodbye', longDate(f.farewellPost.date)]);
+  rows.push(['Archive copy captured', longDate(f.fetchedAt)]);
+  rows.push(['Posts brought back', String(f.postCount)]);
+  return { name: f.name, rows, line: 'Brought back from the Wayback Machine.' };
+}
