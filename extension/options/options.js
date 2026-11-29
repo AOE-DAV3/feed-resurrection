@@ -1,4 +1,4 @@
-import { getPairingCode, adoptPairingCode, isEnabled, setEnabled, pull, pushNow, getStatus } from '../lib/syncer.js';
+import { getPairingCode, adoptPairingCode, isEnabled, setEnabled, pull, pushNow, getStatus, clearSyncedData } from '../lib/syncer.js';
 import { mountThemePicker } from '../lib/theme.js';
 import { subscribeAll, exportEverything, importEverything } from '../lib/store.js';
 import { importOpml } from '../lib/opml.js';
@@ -27,6 +27,11 @@ async function showStatus() {
 
 $('sync-on').addEventListener('change', async (e) => { await setEnabled(e.target.checked); showStatus(); });
 $('sync-now').addEventListener('click', async () => { await pull(); await pushNow(); showStatus(); });
+$('sync-clear').addEventListener('click', async () => {
+  if (!confirm("Clear the synced copy from Chrome's sync storage? Your feeds and articles on this computer stay. Your other computers keep theirs, and the next one to sync writes a fresh copy.")) return;
+  await clearSyncedData();
+  showStatus();
+});
 
 function drawQr(canvas, text) {
   const { size, modules } = encodeQr(text);

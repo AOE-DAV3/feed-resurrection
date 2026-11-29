@@ -1,7 +1,7 @@
 // Glue between the local store, the device key and chrome.storage.sync.
 // The device key lives in chrome.storage.local ONLY. It is never written to the sync store.
 import { generateKeyBytes, bytesToB64, b64ToBytes, keyToPairingCode, pairingCodeToKey, shortHash } from '../../core/crypto.js';
-import { writeSync, readSync, merge, mergeMarks, SyncKeyError } from '../../core/sync.js';
+import { writeSync, readSync, merge, mergeMarks, SyncKeyError, PREFIX } from '../../core/sync.js';
 import { getSyncState, applySyncState } from './store.js';
 
 const L = () => chrome.storage.local;
@@ -30,9 +30,17 @@ export async function adoptPairingCode(code) {
   await L().set({ deviceKey: bytesToB64(key), lastPushedFp: '' });
   if (!(await isEnabled())) return { ok: true, message: 'Key saved. Sync is off on this computer.' };
   try {
-    const remote = await readSync(chrome.storage.sync, key);
-    if (!remote) return push(await getSyncState());
-    await applySyncState(join(await getSyncState(), remote));
+    let remote;
+    try {
+      remote = await readSync(chrome.storage.sync, key);
+    } catch (e) {
+      if (!(e instanceof SyncKeyError)) throw e;
+      // The copy in the sync area can't be opened with the code the person just typed: it was left by
+      // this computer before pairing (sealed with its own first key) or by an old pairing. The other
+      // computer's data would open with this key, so this isn't it. The adopted key wins: claim the area.
+      return claim(await getSyncState(), key);
+    }
+    if (remote) await applySyncState(join(await getSyncState(), remote));
     return push(await getSyncState());
   } catch (e) {
     const message = e instanceof SyncKeyError ? e.message : `Sync failed: ${e.message}. Your data is safe on this device.`;
@@ -68,6 +76,9 @@ async function setStatus(result) {
   return result;
 }
 
+export const NOTHING_TO_SYNC = 'Nothing to sync yet: this computer has no feeds, read marks or saved articles. Sync starts when you add a feed.';
+const isEmpty = (st) => !st || (!st.feeds.length && !st.folders.length && !st.marks.length && !(st.saves || []).length);
+
 async function fingerprint(state) {
   return shortHash(JSON.stringify([state.feeds.map((f) => [f.url, f.kind, f.folder]), state.folders, [...(state.saves || [])].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => [x[0], x[1], x[2]]), [...state.marks].sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
 }
@@ -75,15 +86,39 @@ async function fingerprint(state) {
 async function push(state) {
   const key = await ensureKey();
   // Never overwrite data that belongs to another key (a new device that hasn't been paired yet).
+  let remote;
   try {
-    await readSync(chrome.storage.sync, key);
+    remote = await readSync(chrome.storage.sync, key);
   } catch (e) {
     if (e instanceof SyncKeyError) return setStatus({ ok: false, message: e.message });
     throw e;
   }
+  // Nothing here and nothing (or only an empty copy) there: don't write an empty copy that would claim
+  // the area before any data exists, and don't call it "Synced."
+  if (isEmpty(state) && isEmpty(remote)) return setStatus({ ok: true, message: NOTHING_TO_SYNC });
   const result = await writeSync(chrome.storage.sync, state, key);
   if (result.ok) await L().set({ lastPushedFp: await fingerprint(state) });
   return setStatus(result);
+}
+
+/** Pairing over an unreadable copy: write this computer's data with the adopted key, whatever was there. */
+async function claim(state, key) {
+  const result = await writeSync(chrome.storage.sync, state, key);
+  if (!result.ok) return setStatus(result);
+  await L().set({ lastPushedFp: await fingerprint(state) });
+  return setStatus({ ...result, message: 'Paired. The synced copy that was here could not be opened with this code (it was left before pairing), so it was replaced with this computer\'s data, locked with the shared key.' });
+}
+
+/**
+ * Settings, "Clear synced data": remove this extension's copy from the sync area (other data there is
+ * left alone). Nothing on this computer changes. The next sync writes a fresh copy.
+ */
+export async function clearSyncedData() {
+  const all = await chrome.storage.sync.get(null);
+  const ours = Object.keys(all).filter((k) => k.startsWith(PREFIX));
+  if (ours.length) await chrome.storage.sync.remove(ours);
+  await L().set({ lastPushedFp: '' });
+  return setStatus({ ok: true, message: 'Synced data cleared. Your feeds and articles on this computer are untouched. To join another computer, enter its pairing code; otherwise the next change here writes a fresh synced copy.' });
 }
 
 /** Call after any local change. */
@@ -109,7 +144,7 @@ export async function pull() {
     const fp = await fingerprint(merged);
     const { lastPushedFp } = await L().get('lastPushedFp');
     if (fp !== lastPushedFp) return push(merged);
-    return setStatus({ ok: true, message: 'Synced.' });
+    return setStatus({ ok: true, message: isEmpty(merged) ? NOTHING_TO_SYNC : 'Synced.' });
   } catch (e) {
     const message = e instanceof SyncKeyError ? e.message : `Sync failed: ${e.message}. Your data is safe on this device.`;
     return setStatus({ ok: false, message });
