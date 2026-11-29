@@ -26,6 +26,7 @@ test('boot: BBC only, checker first with a score, 20 articles newest first, rada
   const html = await readFile(new URL('../../app/index.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../../app/app.js', import.meta.url), 'utf8');
   for (const id of new Set([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]))) assert.ok(html.includes(`id="${id}"`), `#${id} is missing from index.html`);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]+"/, 'inline favicon missing, the browser would request /favicon.ico');
   const order = ['checker', 'reader', 'radar', 'broadsheet', 'vault', 'file', 'companion'].map((s) => html.indexOf(`<section id="${s}"`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'sections out of order');
   for (const f of await readdir(new URL('../../app/', import.meta.url))) {
