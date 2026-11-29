@@ -48,7 +48,8 @@ The code was written in the session from the brief. The QR encoder was written f
   | --- | --- |
   | Round 1 (first build) | 16.89 |
   | Round 2 | 25.76 |
-  | Round 3 | *to be added from the Kiro interface* |
+  | Round 3 | 54.57 (elapsed time 39m 23s) |
+  | **Total** | **97.22** |
 - **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2). Round 3 is pushed as a further commit.
 - **GitHub:** creating the repository through the API failed with HTTP 403, because the connection could read but not create. The user created `AOE-DAV3/feed-resurrection`, and `git push` then worked.
 
@@ -138,7 +139,6 @@ Updating from the old storage layout is a one-time migration. It took 2.3 s for 
 ## What is still open
 
 - **The demo video.** `demo/demo-video.mp4` hasn't been made. The page shows the written fallback until it is added.
-- **Round 3 credits.** The figure for this round has to be read from the Kiro interface and added above.
 - **A screen-reader pass.** Keyboard use and the accessibility tree were checked, but no real screen reader (NVDA, JAWS or VoiceOver) was used.
 - **A real-browser extension test.** The extension hasn't been loaded unpacked in a real Chrome or Edge. These parts depend on being a real extension and have only been checked against test doubles:
   - the service worker and hourly alarm,

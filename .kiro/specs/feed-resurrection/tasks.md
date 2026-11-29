@@ -26,7 +26,7 @@
 - [x] 4. Dark mode with system default and toggle; contrast audit in Chromium — test/theme.test.js (142 green)
 - [x] 5. Accessibility pass; keyboard and name audit in Chromium — test/a11y.test.js (150 green)
 - [x] 6. Performance pass, measured before and after — test/perf.test.js (159 green)
-- [x] 7. Write-up credits (rounds 1 and 2; round 3 figure from the user)
+- [x] 7. Write-up credits: 16.89, 25.76, 54.57
 - [x] 8. Final acceptance check, commit, push, Pages deploy
 
 ## Open
@@ -34,4 +34,3 @@
 - [ ] demo/demo-video.mp4
 - [ ] Load the extension unpacked in real Chrome/Edge; sync two signed-in profiles; scan the pairing QR with a real camera
 - [ ] Screen-reader pass with NVDA, JAWS or VoiceOver
-- [ ] Round 3 credits figure in WRITEUP-KIRO.md
