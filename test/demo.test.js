@@ -17,9 +17,15 @@ test('every snapshot parses and has dated articles', () => {
 });
 
 test('snapshots are judged as of capture time, so they do not age into "dead" on the page', () => {
+  // Judged as of capture: a feed alive when captured must not read poor; a feed already past its
+  // kind's dead line when captured (real data: Wait But Why's last post was 369 days before capture)
+  // honestly reads poor. Either way the verdict is the at-capture one, so the page never ages it.
   for (const { s, feed } of parsed) {
     const all = assessAll(feed, s.fetchedAt);
-    assert.notEqual(all.byKind[s.kind].verdict, 'poor', `${s.name} as ${s.kind}: ${all.byKind[s.kind].summary}`);
+    const r = all.byKind[s.kind];
+    if (r.alive.state === 'dead') assert.equal(r.verdict, 'poor', `${s.name} was dead at capture`);
+    else assert.notEqual(r.verdict, 'poor', `${s.name} as ${s.kind}: ${r.summary}`);
+    assert.deepEqual(assessAll(feed, s.fetchedAt), all, 'same capture, same verdict');
   }
 });
 
