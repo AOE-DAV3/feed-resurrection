@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>try { var t = localStorage.getItem('fr-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* follow the system */ }</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feed Resurrection — the web reader</title>
+  <meta name="description" content="Paste a feed, get a health score, and read it. A static page: no server, no account.">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip-link" href="#checker">Skip to the feed checker</a>
+<a class="skip-link" href="#reader">Skip to the reader</a>
+<header class="top">
+  <div>
+    <h1>Feed Resurrection</h1>
+    <p class="muted">The web reader. A static page: no server, no account.</p>
+  </div>
+  <label class="theme-picker">Theme
+    <select id="theme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  </label>
+</header>
+<main>
+
+  <section id="checker" aria-labelledby="checker-title">
+    <h2 id="checker-title">Paste a feed. Get a health score.</h2>
+    <form id="check-form" class="check" autocomplete="off">
+      <label for="check-url" class="visually-hidden">Feed or site address</label>
+      <input id="check-url" type="text" inputmode="url" spellcheck="false" placeholder="https://example.com/feed">
+      <label for="check-kind" class="visually-hidden">What is it?</label>
+      <select id="check-kind">
+        <option value="">Guess what it is</option>
+        <option value="news">News</option>
+        <option value="blog">Blog</option>
+        <option value="podcast">Podcast</option>
+        <option value="newsletter">Newsletter</option>
+      </select>
+      <button id="check-btn" type="submit">Check feed</button>
+    </form>
+    <p class="row"><button id="try-sample" type="button" class="secondary">Try a saved sample</button></p>
+    <p id="check-status" class="status" role="status" aria-live="polite"></p>
+    <p id="sample-note" class="notice" hidden>The saved feeds on this page are placeholder data for now.</p>
+    <div id="check-result"></div>
+    <p class="muted small">Checking a feed from this page asks the feed's server directly, so that server sees the visit. Most sites don't let a web page read them at all; then a saved sample is shown instead. For private, unlimited reading, use the extension below.</p>
+  </section>
+
+  <section id="reader" aria-labelledby="reader-title">
+    <h2 id="reader-title">Reader</h2>
+    <div class="row">
+      <label for="reader-filter">Show</label>
+      <select id="reader-filter"><option value="all">All feeds</option></select>
+    </div>
+    <p id="reader-count" class="muted" role="status"></p>
+    <div class="split">
+      <ul id="reader-list" class="article-list" aria-label="Articles, newest first"></ul>
+      <article id="article" class="article-view" aria-label="Open article"></article>
+    </div>
+  </section>
+
+  <section id="radar" aria-labelledby="radar-title">
+    <h2 id="radar-title">Feed health</h2>
+    <p id="radar-summary" class="muted" role="status"></p>
+    <ul id="radar-list" class="radar-list"></ul>
+    <p class="muted small">Tracking pixels are a weak signal: RSS strips most trackers, so a clean result is a floor, not a guarantee about the website.</p>
+  </section>
+
+  <section id="broadsheet" aria-labelledby="broadsheet-title">
+    <h2 id="broadsheet-title">Today's edition</h2>
+    <p class="muted">About five minutes of what you haven't read yet, newest first.</p>
+    <p id="edition-status" role="status"></p>
+    <ul id="edition-list" class="article-list"></ul>
+  </section>
+
+  <section id="vault" aria-labelledby="vault-title">
+    <h2 id="vault-title">Read-later vault</h2>
+    <p class="muted">Saved on this browser only.</p>
+    <p id="vault-status" class="status" role="status"></p>
+    <ul id="vault-list" class="article-list"></ul>
+  </section>
+
+  <section id="file" aria-labelledby="file-title">
+    <h2 id="file-title">Your file</h2>
+    <p>Take your feeds, read marks and vault with you in one <code>.resurrect</code> file, encrypted with a passphrase. Nothing is uploaded: the file is made and opened on this page.</p>
+    <label for="file-pass">Passphrase</label>
+    <input id="file-pass" type="password" autocomplete="new-password">
+    <div class="row"><button id="export-btn" type="button">Save a .resurrect file</button></div>
+    <label for="import-file">Open a .resurrect file</label>
+    <div class="row"><input id="import-file" type="file" accept=".resurrect,application/json"><button id="import-btn" type="button">Open file</button></div>
+    <p id="file-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="companion" aria-labelledby="companion-title">
+    <h2 id="companion-title">The private companion</h2>
+    <p>This page can only read feeds that allow it, and every check is visible to the feed's server. The Feed Resurrection extension for Chrome and Edge fetches feeds directly from each site, with no proxy and no server of ours, reads every feed, works offline and syncs between your computers with end-to-end encryption. This web page does not sync.</p>
+    <p>It isn't in a store yet. <a href="https://github.com/AOE-DAV3/feed-resurrection">Get it from GitHub</a>, or follow the <a href="../demo/#install">install steps</a>.</p>
+  </section>
+</main>
+<footer class="foot">
+  <p class="muted small">This page itself doesn't track you — but a feed's server sees the request when this page fetches it.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

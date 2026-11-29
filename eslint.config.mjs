@@ -4,7 +4,7 @@ const browser = ['document', 'window', 'navigator', 'chrome', 'indexedDB', 'cryp
   'setTimeout', 'clearTimeout', 'btoa', 'atob', 'confirm', 'console', 'structuredClone', 'HTMLMediaElement',
   'location', 'BarcodeDetector', 'Buffer', 'process', 'globalThis', 'performance', 'NodeFilter', 'localStorage', 'getComputedStyle', 'CSS', 'requestAnimationFrame', 'PerformanceObserver', 'MutationObserver', 'setInterval', 'clearInterval', 'KeyboardEvent', 'Event', 'DOMException'];
 export default [
-  { ignores: ['demo/data/**'] },
+  { ignores: ['demo/data/**', 'app/data/**'] },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: Object.fromEntries(browser.map((k) => [k, 'readonly'])) },

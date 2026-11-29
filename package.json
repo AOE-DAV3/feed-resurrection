@@ -9,7 +9,7 @@
     "snapshots": "node scripts/snapshot-feeds.mjs",
     "samples": "node scripts/make-sample-snapshots.mjs",
     "build": "node scripts/build-zip.mjs",
-    "lint": "eslint core extension demo/demo.js scripts test",
+    "lint": "eslint core app extension demo/demo.js scripts test",
     "icons": "node scripts/make-icons.mjs"
   },
   "engines": {
