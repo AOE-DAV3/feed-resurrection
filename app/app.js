@@ -80,9 +80,11 @@ export function removeEntry(id) {
   return true;
 }
 
-const allArticles = () => entries.flatMap((e) => e.articles.map((a) => ({ ...a, podcast: e.kind === 'podcast' })))
-  .sort((a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity));
-const articleById = (id) => allArticles().find((a) => a.id === id);
+const newestFirst = (a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity);
+const allArticles = () => entries.flatMap((e) => e.articles.map((a) => ({ ...a, podcast: e.kind === 'podcast' }))).sort(newestFirst);
+/** The reader also shows dead feeds opened from the graveyard; the radar, edition and file don't. */
+const readerArticles = () => [...allArticles(), ...raised.flatMap((e) => e.articles)].sort(newestFirst);
+const articleById = (id) => readerArticles().find((a) => a.id === id);
 
 // ---- checker ------------------------------------------------------------------------------------
 
@@ -166,14 +168,16 @@ const minutesLabel = (a) => (a.podcast ? 'podcast' : `${Math.max(1, a.minutes)} 
 
 function renderReader() {
   const sel = clear($('reader-filter'));
-  sel.append(el('option', { value: 'all' }, 'All feeds'), ...entries.map((e) => el('option', { value: e.id }, e.name)));
-  if (filter !== 'all' && !entries.some((e) => e.id === filter)) filter = 'all';
+  sel.append(el('option', { value: 'all' }, 'All feeds'), ...entries.map((e) => el('option', { value: e.id }, e.name)),
+    ...raised.map((e) => el('option', { value: e.id }, `${e.name} (resurrected)`)));
+  if (filter !== 'all' && !entries.some((e) => e.id === filter) && !raised.some((e) => e.id === filter)) filter = 'all';
   sel.value = filter;
-  const list = allArticles().filter((a) => filter === 'all' || a.feedId === filter);
-  const n = entries.length;
-  $('reader-count').textContent = list.length
-    ? `${list.length} articles${filter === 'all' ? ` from ${n} ${n === 1 ? 'feed' : 'feeds'}` : ''}, newest first.`
-    : 'No articles yet. Check a feed above.';
+  const list = readerArticles().filter((a) => filter === 'all' || a.feedId === filter);
+  const n = entries.length + raised.length;
+  const dead = raised.find((e) => e.id === filter);
+  $('reader-count').textContent = !list.length ? 'No articles yet. Check a feed above.'
+    : dead ? `${list.length} posts from ${dead.name}, brought back from its archive copy of ${longDate(dead.asOf)}, newest first.`
+      : `${list.length} articles${filter === 'all' ? ` from ${n} ${n === 1 ? 'feed' : 'feeds'}` : ''}, newest first.`;
   clear($('reader-list')).append(...list.map((a) => el('li', { class: state.isRead(a.id) ? 'read' : 'unread' },
     el('button', { type: 'button', class: 'article-link', onclick: () => openArticle(a.id) },
       el('span', { class: 't' }, a.title),
@@ -181,6 +185,8 @@ function renderReader() {
 }
 
 function openArticle(id, { focus = true } = {}) {
+  // a saved post from a dead feed: bring its feed back from the vault first
+  if (!articleById(id) && id.startsWith(WAYBACK_ID)) raise(id.slice(WAYBACK_ID.length).split('|')[0]);
   const a = articleById(id);
   if (!a) return false;
   openId = id;
@@ -197,8 +203,9 @@ function openArticle(id, { focus = true } = {}) {
     el('div', { class: 'actions' },
       el('button', { type: 'button', onclick: () => { state.setRead(id, false); openId = null; clear($('article')); renderAll(); } }, 'Mark unread'),
       el('button', { type: 'button', onclick: () => { if (state.isSaved(id)) state.unsave(id); else state.save(a); openArticle(id, { focus: false }); } }, state.isSaved(id) ? 'Remove from vault' : 'Save for later'),
-      href !== '#' ? el('button', { type: 'button', onclick: () => readFull(a, body, status) }, 'Read full article') : null,
-      href !== '#' ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Open original') : null),
+      // a dead site's own address is gone or now belongs to someone else: never fetch or link it
+      href !== '#' && !a.resurrected ? el('button', { type: 'button', onclick: () => readFull(a, body, status) }, 'Read full article') : null,
+      href !== '#' && !a.resurrected ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Open original') : null),
     status,
     body);
   renderAll();
@@ -346,6 +353,32 @@ async function onImport() {
 
 /** The bundled vault, read once; null if the file couldn't be used (the rest of the page still works). */
 export const graveyard = (() => { try { return loadVault(VAULT); } catch { return null; } })();
+/** Dead feeds opened in the reader. */
+export const raised = [];
+const WAYBACK_ID = 'wayback:';
+
+/** Put a dead feed's archived posts in the reader (once). Returns its entry, or null. */
+function raise(vaultId) {
+  const have = raised.find((e) => e.dead.id === vaultId);
+  if (have) return have;
+  const f = graveyard?.feeds.find((x) => x.id === vaultId);
+  if (!f) return null;
+  const e = { id: `${WAYBACK_ID}${f.id}`, name: f.name, url: f.url, parsed: f.parsed, asOf: f.fetchedAt, origin: 'wayback', kind: f.kind, dead: f };
+  e.articles = toArticles(e).map((a) => ({ ...a, resurrected: true }));
+  raised.push(e);
+  return e;
+}
+
+/** Open a dead feed: its posts, newest first, in the reader. */
+export function openDeadFeed(vaultId) {
+  const e = raise(vaultId);
+  if (!e) return null;
+  filter = e.id;
+  renderAll();
+  $('reader').scrollIntoView?.({ block: 'start' });
+  $('reader-list').querySelector?.('button')?.focus();
+  return e;
+}
 
 function renderGraveyard() {
   const note = $('graveyard-note');
@@ -356,6 +389,8 @@ function renderGraveyard() {
   list.append(...byDeath.map((f) => el('li', { class: 'grave' },
     el('h3', {}, f.name),
     el('p', { class: 'death' }, deathLine(f)),
+    el('div', { class: 'actions' },
+      el('button', { type: 'button', 'aria-label': `Read the ${f.postCount} posts brought back from ${f.name}`, onclick: () => openDeadFeed(f.id) }, `Read its last ${f.postCount} posts`)),
     el('details', { class: 'report' }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)))));
 }
 
