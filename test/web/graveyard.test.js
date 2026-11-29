@@ -53,3 +53,19 @@ test('graveyard: the web app lists the five dead feeds with the year each died a
   assert.match(note, /bundled with this page/);
   assert.match(note, /29 November 2026/);
 });
+
+test('graveyard: the web app never asks the archive, and never says it does (code, page text or test names)', async () => {
+  const read = (p) => readFile(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const { readdir } = await import('node:fs/promises');
+  const app = (await Promise.all(['app/app.js', 'app/index.html', 'app/state.js', 'app/broadsheet.js', 'core/wayback.js', 'core/graveyardview.js'].map(read))).join('\n');
+  assert.ok(!/cdx/i.test(app), 'no CDX lookup in the web app or the shared core');
+  assert.ok(!/extension\/lib\/cdx|lib\/cdx\.js/.test(app), 'the extension-only lookup is not imported');
+  const claims = /\b(live|real[- ]?time|on the fly|looks? up|lookup)\b[^.\n]{0,60}\b(archive|wayback)\b|\b(archive|wayback)\b[^.\n]{0,60}\b(live|real[- ]?time|looked up|lookup)\b/i;
+  assert.ok(!claims.test(app), `claims a live lookup: ${app.match(claims)?.[0]}`);
+  const names = [];
+  for (const f of (await readdir(new URL('./', import.meta.url))).filter((n) => n.endsWith('.test.js'))) {
+    for (const m of (await read(`test/web/${f}`)).matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)) names.push(m[1]);
+  }
+  assert.ok(names.length > 40);
+  for (const n of names) assert.ok(!claims.test(n), `test name claims a live lookup: ${n}`);
+});

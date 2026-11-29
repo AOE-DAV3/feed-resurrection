@@ -92,3 +92,45 @@ export function certificate(f) {
   rows.push(['Posts brought back', String(f.postCount)]);
   return { name: f.name, rows, line: 'Brought back from the Wayback Machine.' };
 }
+
+// ---- Wayback Machine links ---------------------------------------------------------------------
+
+export const WAYBACK = 'https://web.archive.org';
+export const ARCHIVE_NOTE = 'Opens the archived copy on web.archive.org, in a new tab.';
+const pad = (n) => String(n).padStart(2, '0');
+
+/** A capture time in milliseconds -> the archive's 14-digit timestamp, in UTC: 1621157654000 -> "20210516093414". */
+export function waybackTimestamp(ms) {
+  const d = new Date(ms);
+  if (!Number.isFinite(d.getTime())) throw new Error('That capture time is not a date.');
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+}
+
+/** The archive's timestamp -> milliseconds (UTC). Shorter timestamps mean the start of that period. */
+export function timestampMs(ts) {
+  const m = /^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?$/.exec(String(ts));
+  if (!m) return NaN;
+  const [y, mo = 1, d = 1, h = 0, mi = 0, s = 0] = m.slice(1).map((x) => (x === undefined ? undefined : Number(x)));
+  return Date.UTC(y, mo - 1, d, h, mi, s);
+}
+
+const webUrl = (u) => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:' ? x.href : null; } catch { return null; } };
+
+/**
+ * The archived copy of `url` at a capture: `when` is milliseconds or a 14-digit timestamp. With
+ * { raw: true } the archive sends the file exactly as it was captured (the "id_" form), not its viewer.
+ * Returns null for anything that isn't a web address.
+ */
+export function archivedUrl(when, url, { raw = false } = {}) {
+  const target = webUrl(url);
+  if (!target) return null;
+  const ts = typeof when === 'number' ? waybackTimestamp(when) : String(when);
+  if (!/^\d{4,14}$/.test(ts)) return null;
+  return `${WAYBACK}/web/${ts}${raw ? 'id_' : ''}/${target}`;
+}
+
+/** A resurrected post's archived copy: the feed's capture time and the post's own link. */
+export const articleArchiveUrl = (f, link) => archivedUrl(f.fetchedAt, link);
+
+/** A dead feed's archived copy: the vault's own link, if it really points at the archive. */
+export const feedArchiveUrl = (f) => (typeof f.archivedFeedUrl === 'string' && f.archivedFeedUrl.startsWith(`${WAYBACK}/web/`) && webUrl(f.archivedFeedUrl)) || archivedUrl(f.fetchedAt, f.url);

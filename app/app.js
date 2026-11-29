@@ -15,8 +15,8 @@ import { encryptWithPassphrase, decryptWithPassphrase, RESURRECT_FORMAT } from '
 import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
 import { mountThemePicker } from './theme.js';
-import { loadVault, deathLine, longDate } from '../core/wayback.js';
-import { autopsyView, certificateView, badge } from '../core/graveyardview.js';
+import { loadVault, deathLine, longDate, articleArchiveUrl, feedArchiveUrl } from '../core/wayback.js';
+import { autopsyView, certificateView, badge, archiveLink } from '../core/graveyardview.js';
 
 const $ = (id) => document.getElementById(id);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -202,10 +202,11 @@ function openArticle(id, { focus = true } = {}) {
     el('p', { class: 'meta' }, [a.source, formatDate(a.date), minutesLabel(a)].join(' · '), a.resurrected ? [' ', badge()] : null),
     el('div', { class: 'actions' },
       el('button', { type: 'button', onclick: () => { state.setRead(id, false); openId = null; clear($('article')); renderAll(); } }, 'Mark unread'),
-      el('button', { type: 'button', onclick: () => { if (state.isSaved(id)) state.unsave(id); else state.save(a); openArticle(id, { focus: false }); } }, state.isSaved(id) ? 'Remove from vault' : 'Save for later'),
+      el('button', { type: 'button', onclick: () => { if (state.isSaved(id)) state.unsave(id); else state.save(a.resurrected ? { ...a, link: a.archived || '' } : a); openArticle(id, { focus: false }); } }, state.isSaved(id) ? 'Remove from vault' : 'Save for later'),
       // a dead site's own address is gone or now belongs to someone else: never fetch or link it
       href !== '#' && !a.resurrected ? el('button', { type: 'button', onclick: () => readFull(a, body, status) }, 'Read full article') : null,
-      href !== '#' && !a.resurrected ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Open original') : null),
+      href !== '#' && !a.resurrected ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Open original') : null,
+      a.resurrected ? archiveLink(a.archived, 'Open the archived copy', { describe: a.title }) : null),
     status,
     body);
   renderAll();
@@ -364,7 +365,7 @@ function raise(vaultId) {
   const f = graveyard?.feeds.find((x) => x.id === vaultId);
   if (!f) return null;
   const e = { id: `${WAYBACK_ID}${f.id}`, name: f.name, url: f.url, parsed: f.parsed, asOf: f.fetchedAt, origin: 'wayback', kind: f.kind, dead: f };
-  e.articles = toArticles(e).map((a) => ({ ...a, resurrected: true }));
+  e.articles = toArticles(e).map((a) => ({ ...a, resurrected: true, archived: articleArchiveUrl(f, a.link) }));
   raised.push(e);
   return e;
 }
@@ -390,7 +391,8 @@ function renderGraveyard() {
     el('h3', {}, f.name, ' ', badge()),
     el('p', { class: 'death' }, deathLine(f)),
     el('div', { class: 'actions' },
-      el('button', { type: 'button', 'aria-label': `Read the ${f.postCount} posts brought back from ${f.name}`, onclick: () => openDeadFeed(f.id) }, `Read its last ${f.postCount} posts`)),
+      el('button', { type: 'button', 'aria-label': `Read the ${f.postCount} posts brought back from ${f.name}`, onclick: () => openDeadFeed(f.id) }, `Read its last ${f.postCount} posts`),
+      archiveLink(feedArchiveUrl(f), 'Archived feed', { describe: f.name })),
     el('details', { class: 'report' }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)),
     el('details', { class: 'report' }, el('summary', {}, `Resurrection certificate: ${f.name}`), certificateView(f)))));
 }
