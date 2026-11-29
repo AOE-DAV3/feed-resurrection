@@ -75,6 +75,20 @@
     <h2 id="broadsheet-title">Today's edition</h2>
     <p class="muted">About five minutes of what you haven't read yet, newest first.</p>
     <p id="edition-status" role="status"></p>
+    <div class="row" role="group" aria-label="Ghost Radio: read today's edition aloud">
+      <button id="radio-listen" type="button">Listen</button>
+      <button id="radio-pause" type="button" disabled>Pause</button>
+      <button id="radio-stop" type="button" disabled>Stop</button>
+      <label for="radio-rate">Speed</label>
+      <select id="radio-rate">
+        <option value="0.75">0.75x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+      </select>
+    </div>
+    <p id="radio-status" class="status" role="status"></p>
+    <p class="muted small">Listen reads each headline and its first lines aloud, in this order, with your browser's own voice. Nothing is sent anywhere.</p>
     <ul id="edition-list" class="article-list"></ul>
   </section>
 

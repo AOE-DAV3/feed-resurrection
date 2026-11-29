@@ -14,6 +14,7 @@ import { readingMinutes } from '../core/readtime.js';
 import { encryptWithPassphrase, decryptWithPassphrase, RESURRECT_FORMAT } from '../core/crypto.js';
 import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
+import { createPlayer, editionParts } from './radio.js';
 import { mountThemePicker } from './theme.js';
 import { loadVault, deathLine, longDate, articleArchiveUrl, feedArchiveUrl } from '../core/wayback.js';
 import { autopsyView, certificateView, badge, archiveLink } from '../core/graveyardview.js';
@@ -265,6 +266,43 @@ function renderBroadsheet() {
       el('span', { class: 'meta' }, `${a.source} · ${Math.max(1, a.minutes)} min read`)))));
 }
 
+// ---- Ghost Radio: today's edition read aloud ------------------------------------------------------
+// The browser's own speech only: nothing is sent anywhere and nothing is fetched for speech.
+// One player, so one thing speaks at a time: the edition briefing or the open article.
+
+/** What is being read: { kind: 'edition', owner, titles } or { kind: 'article', id }; null before anything. */
+let speaking = null;
+const player = createPlayer({ lang: document.documentElement?.lang || 'en', onChange: renderRadio });
+
+function renderRadio(c = { state: player.state, part: 0, message: player.message }) {
+  const edition = speaking?.kind === 'edition';
+  const live = c.state !== 'idle';
+  $('radio-listen').disabled = !player.supported;
+  $('radio-pause').disabled = !(edition && live);
+  $('radio-pause').textContent = edition && c.state === 'paused' ? 'Resume' : 'Pause';
+  $('radio-stop').disabled = !(edition && live);
+  if (!player.supported) $('radio-status').textContent = player.message;
+  else if (edition) {
+    const i = speaking.owner[c.part] ?? 0;
+    $('radio-status').textContent = c.message || (c.state === 'playing' ? `Reading ${i + 1} of ${speaking.titles.length}: ${speaking.titles[i]}` : '');
+  }
+}
+
+/** Listen: read the current edition, headline and first lines, in edition order. */
+export async function listenToEdition() {
+  const ed = selectEdition(allArticles(), { isRead: state.isRead });
+  if (!ed.items.length) { $('radio-status').textContent = 'Nothing unread to read aloud.'; return { ok: false }; }
+  const parts = editionParts(ed.items);
+  speaking = { kind: 'edition', owner: parts.flatMap((p, i) => p.map(() => i)), titles: ed.items.map((a) => a.title) };
+  player.setRate($('radio-rate').value);
+  return player.play(parts.flat());
+}
+
+function onRadioPause() {
+  if (speaking?.kind !== 'edition') return;
+  if (player.state === 'paused') player.resume(); else player.pause();
+}
+
 // ---- read-later vault -----------------------------------------------------------------------------
 
 function renderVault() {
@@ -412,6 +450,11 @@ $('try-sample').addEventListener('click', onTrySample);
 $('reader-filter').addEventListener('change', (ev) => { filter = ev.target.value; renderReader(); });
 $('export-btn').addEventListener('click', onExport);
 $('import-btn').addEventListener('click', onImport);
+$('radio-listen').addEventListener('click', listenToEdition);
+$('radio-pause').addEventListener('click', onRadioPause);
+$('radio-stop').addEventListener('click', () => player.stop());
+$('radio-rate').addEventListener('change', (ev) => player.setRate(ev.target.value));
+renderRadio();
 
 if (!subtleAvailable()) {
   $('file-status').textContent = 'This page must be served over HTTPS or localhost for the encrypted file to work. The reader still works — only the encrypted file is off.';

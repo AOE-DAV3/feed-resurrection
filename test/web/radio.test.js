@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { bootApp } from './dom-stub.js';
 import { selectEdition } from '../../app/broadsheet.js';
 import { plainText } from '../../core/search.js';
@@ -240,4 +241,108 @@ test('radio player: waits for voices that arrive late, and says so plainly when 
   assert.match(y.message, /refused to read aloud/);
   assert.equal(pickVoice([{ name: 'a', lang: 'fr-FR', localService: true }, { name: 'b', lang: 'en-GB', localService: true }]).name, 'b');
   assert.equal(pickVoice([]), null);
+});
+
+// ---- feature 3: the edition briefing in the page -------------------------------------------------
+
+/** Boot the real app with `speech` standing in for the browser's speechSynthesis (or none at all), and no network. */
+async function bootWithSpeech(speech) {
+  const fetched = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => { fetched.push(String(u)); throw new Error('no network in this test'); };
+  if (speech) { globalThis.speechSynthesis = speech; globalThis.SpeechSynthesisUtterance = FakeUtterance; }
+  try {
+    const booted = await bootApp();
+    return { ...booted, fetched, restore: () => { globalThis.fetch = realFetch; } };
+  } finally {
+    delete globalThis.speechSynthesis;
+    delete globalThis.SpeechSynthesisUtterance;
+  }
+}
+
+test('radio page: the edition controls sit beside #edition-status, outside #edition-list, and survive renders', async () => {
+  const html = await readFile(new URL('../../app/index.html', import.meta.url), 'utf8');
+  const section = html.slice(html.indexOf('<section id="broadsheet"'), html.indexOf('<section id="vault"'));
+  for (const id of ['radio-listen', 'radio-pause', 'radio-stop', 'radio-rate', 'radio-status']) assert.ok(section.includes(`id="${id}"`), `#${id} is in the broadsheet section`);
+  assert.ok(section.indexOf('id="edition-status"') < section.indexOf('id="radio-listen"') && section.indexOf('id="radio-status"') < section.indexOf('id="edition-list"'), 'beside the status, before the list');
+  assert.match(section, /<p id="radio-status" class="status" role="status"><\/p>/);
+  assert.deepEqual([...section.matchAll(/<option value="([\d.]+)"/g)].map((m) => m[1]), ['0.75', '1', '1.25', '1.5']);
+  const { byId, app, restore } = await bootWithSpeech(fakeSpeech());
+  try {
+    const listen = byId('radio-listen');
+    app.renderAll();
+    assert.equal(byId('radio-listen'), listen, 'renderAll leaves the controls alone');
+    assert.ok(!byId('edition-list').all().some((n) => n.id?.startsWith('radio-')));
+  } finally { restore(); }
+});
+
+test('radio page: Listen reads the real edition in order, and the status line says what is happening', async () => {
+  const s = fakeSpeech();
+  const { byId, app, fetched, restore } = await bootWithSpeech(s);
+  try {
+    const ed = selectEdition(app.entries.flatMap((e) => e.articles), { isRead: app.state.isRead });
+    const n = ed.items.length;
+    const status = () => byId('radio-status').textContent;
+    assert.equal(status(), '');
+    await byId('radio-listen').click();
+    assert.equal(s.spoken[0].text, ed.items[0].title, 'the first headline first');
+    assert.equal(status(), `Reading 1 of ${n}: ${ed.items[0].title}`);
+    assert.equal(byId('radio-pause').disabled, false);
+    while (s.current && !s.spoken.some((x) => x.text === ed.items[1].title)) s.done();
+    assert.equal(status(), `Reading 2 of ${n}: ${ed.items[1].title}`);
+
+    await byId('radio-pause').click();
+    assert.equal(status(), 'Paused.');
+    assert.equal(byId('radio-pause').textContent, 'Resume');
+    await byId('radio-pause').click();
+    assert.equal(byId('radio-pause').textContent, 'Pause');
+    assert.match(status(), /^Reading 2 of /);
+
+    const rate = byId('radio-rate');
+    rate.value = '1.25';
+    await rate.fire('change', { target: rate });
+    s.done();
+    assert.equal(s.spoken.at(-1).rate, 1.25, 'the speed control applies to the next piece');
+
+    while (s.current) s.done();
+    assert.equal(status(), 'Finished.');
+    assert.equal(byId('radio-stop').disabled, true);
+    const spoken = s.spoken.map((x) => x.text).join(' ');
+    let from = 0;
+    for (const a of ed.items) { const at = spoken.indexOf(a.title, from); assert.ok(at >= from, `"${a.title}" read in edition order`); from = at; }
+    assert.equal(s.spoken.length, editionScript(ed.items).flatMap((t) => pieces(t)).length, 'headlines and first lines only');
+
+    await byId('radio-listen').click();
+    await byId('radio-stop').click();
+    assert.equal(status(), 'Stopped.');
+    assert.equal(byId('radio-pause').disabled, true);
+    assert.deepEqual(fetched, [], 'no network request for speech');
+  } finally { restore(); }
+});
+
+test('radio page: an empty edition, no voices and no speech at all are said in plain words, never a crash', async () => {
+  const s = fakeSpeech();
+  const a = await bootWithSpeech(s);
+  try {
+    for (const art of a.app.entries.flatMap((e) => e.articles)) a.app.state.setRead(art.id, true);
+    a.app.renderAll();
+    await a.byId('radio-listen').click();
+    assert.equal(a.byId('radio-status').textContent, 'Nothing unread to read aloud.');
+    assert.equal(s.spoken.length, 0, 'it does not try to speak nothing');
+  } finally { a.restore(); }
+
+  const mute = await bootWithSpeech(fakeSpeech({ voices: [] }));
+  try {
+    await mute.byId('radio-listen').click(); // waits about 2 seconds for voices, then gives up
+    assert.equal(mute.byId('radio-status').textContent, NO_VOICES);
+    assert.equal(mute.byId('radio-pause').disabled, true);
+  } finally { mute.restore(); }
+
+  const none = await bootWithSpeech(null);
+  try {
+    assert.equal(none.byId('radio-status').textContent, NO_SPEECH, 'said as soon as the page opens');
+    assert.equal(none.byId('radio-listen').disabled, true);
+    await none.byId('radio-listen').click();
+    assert.equal(none.byId('radio-status').textContent, NO_SPEECH);
+  } finally { none.restore(); }
 });
