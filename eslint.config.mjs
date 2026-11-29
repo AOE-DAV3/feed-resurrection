@@ -7,7 +7,7 @@ export default [
   { ignores: ['demo/data/**', 'app/data/**'] },
   {
     files: ['**/*.js', '**/*.mjs'],
-    languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: Object.fromEntries(browser.map((k) => [k, 'readonly'])) },
+    languageOptions: { ecmaVersion: 2025, sourceType: 'module', globals: Object.fromEntries(browser.map((k) => [k, 'readonly'])) },
     rules: { 'no-undef': 'error', 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }] },
   },
 ];

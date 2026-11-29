@@ -1,6 +1,7 @@
 // Feed Resurrection on the web: a static page, no server, no account. Wiring only: the logic is the
 // shared core/ (parsing, health, fetching, crypto, sanitising, extraction) plus state.js and broadsheet.js.
 import { SNAPSHOTS } from './data/snapshots.js';
+import VAULT from './data/vault.json' with { type: 'json' };
 import { parseFeed } from '../core/feed.js';
 import { assessAll, guessKind, KINDS, KIND_LABELS } from '../core/health.js';
 import { renderHealth } from '../core/healthview.js';
@@ -14,6 +15,7 @@ import { encryptWithPassphrase, decryptWithPassphrase, RESURRECT_FORMAT } from '
 import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
 import { mountThemePicker } from './theme.js';
+import { loadVault, deathLine, longDate } from '../core/wayback.js';
 
 const $ = (id) => document.getElementById(id);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -337,6 +339,24 @@ async function onImport() {
     + (failed.length ? ` Not loaded: ${failed.join(', ')}. ${why}` : '');
 }
 
+// ---- graveyard: dead feeds from the bundled vault ---------------------------------------------------
+// The copies were saved from the Wayback Machine and ship with this page. The page never asks the
+// archive for anything: web.archive.org doesn't let other web pages read it.
+
+/** The bundled vault, read once; null if the file couldn't be used (the rest of the page still works). */
+export const graveyard = (() => { try { return loadVault(VAULT); } catch { return null; } })();
+
+function renderGraveyard() {
+  const note = $('graveyard-note');
+  const list = clear($('graveyard-list'));
+  if (!graveyard) { note.textContent = "The saved copies of dead feeds couldn't be loaded, so the graveyard is empty this time."; return; }
+  note.textContent = `Blogs that stopped publishing, readable again. Their feeds were saved from the Wayback Machine (web.archive.org) and are bundled with this page: this collection was put together on ${longDate(graveyard.capturedAt)}. Nothing here is fetched from the archive while you read.`;
+  const byDeath = [...graveyard.feeds].sort((a, b) => a.deathYear - b.deathYear || a.name.localeCompare(b.name));
+  list.append(...byDeath.map((f) => el('li', { class: 'grave' },
+    el('h3', {}, f.name),
+    el('p', { class: 'death' }, deathLine(f)))));
+}
+
 // ---- go -----------------------------------------------------------------------------------------
 
 export function renderAll() {
@@ -365,3 +385,4 @@ const firstEntry = addEntry(fromSnapshot(first), first.kind);
 showResult(firstEntry);
 $('check-status').textContent = `${first.name}: scored from the saved copy captured ${day.format(first.fetchedAt)}. Paste another feed, or try a saved sample.`;
 if (SNAPSHOTS.synthetic) $('sample-note').hidden = false;
+renderGraveyard();
