@@ -247,7 +247,7 @@ async function renderFeedTools(feeds, searching = false) {
   if (view.type === 'dead' && !searching) {
     const d = deadFeed(view.value);
     box.hidden = !d;
-    if (d) box.append(badge(), archiveLink(feedArchiveUrl(d), 'Archived feed', { describe: d.name }),
+    if (d) box.append(badge(), archiveLink(feedArchiveUrl(d), 'Archived feed', { describe: d.name }) || '',
       el('button', { type: 'button', onclick: () => openGraveyard(d.key) }, 'Autopsy and certificate'));
     return;
   }
@@ -280,7 +280,7 @@ async function renderFeedTools(feeds, searching = false) {
       if (!confirm(`Unsubscribe from ${f.title || f.url}? Its saved articles on this device are removed.`)) return;
       await removeFeed(f.url); queuePush(); view = { type: 'all', value: '' }; await refresh();
     } }, 'Unsubscribe'),
-    f.lastError ? el('span', { class: 'err' }, `Last refresh failed: ${f.lastError}`) : null,
+    f.lastError ? el('span', { class: 'err' }, `Last refresh failed: ${f.lastError}`) : '', // a raw append prints null as "null"
     healthBox);
   box.style.flexWrap = 'wrap';
 }
@@ -609,7 +609,7 @@ async function openGraveyard(focusKey = null, message = '') {
     el('label', { for: 'wayback-url' }, 'Dead feed address'),
     form,
     status,
-    deadError ? el('p', { class: 'warn-box' }, deadError) : null,
+    deadError ? el('p', { class: 'warn-box' }, deadError) : '', // a raw append prints null as "null"
     el('ul', { class: 'graveyard-list' }, dead.map(grave)));
   p.hidden = false;
   if (focusKey) p.querySelector(`li[data-key="${CSS.escape(focusKey)}"]`)?.scrollIntoView({ block: 'nearest' });
