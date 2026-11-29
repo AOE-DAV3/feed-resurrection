@@ -1,6 +1,7 @@
 // Dead feeds brought back from the Wayback Machine: the bundled vault, and the plain facts about each
 // feed. Shared by the web app and the extension. Nothing in this file talks to the network.
 import { parseFeed } from './feed.js';
+import { assessAll, DAY } from './health.js';
 
 const long = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -36,4 +37,45 @@ export function deathLine(f) {
   if (!f.deathYear) return `Last post in the archive copy: ${post}.`;
   if (new Date(toMs(f.lastPostDate)).getUTCFullYear() !== f.deathYear) return `Died ${f.deathYear}. Newest post in the archived feed: ${post}.`;
   return `Died ${f.deathYear}. Last post: ${post}.`;
+}
+
+const WHAT = { news: 'a news feed', blog: 'a blog', podcast: 'a podcast', newsletter: 'a newsletter' };
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function newestThen(days) {
+  if (days < 1) return 'Its newest post was from that same day.';
+  if (days < 365) return `Its newest post was ${plural(days, 'day')} old then.`;
+  return `Its newest post was about ${plural(Math.floor(days / 365.25), 'year')} old then.`;
+}
+
+/**
+ * The autopsy of a dead feed, as plain sentences built only from the vault's facts and the health
+ * scorer. It never gives a reason for the death: the vault doesn't record one. `now` is today.
+ * Returns { lines: [{ key, text }] } so each fact can be shown, and checked, on its own.
+ */
+export function autopsy(f, { now = Date.now() } = {}) {
+  const kind = WHAT[f.kind] ? f.kind : 'blog';
+  const last = toMs(f.lastPostDate);
+  const lastYear = new Date(last).getUTCFullYear();
+  const lines = [{ key: 'what', text: `${f.name} was ${WHAT[kind]}.` }];
+  if (f.deathYear) {
+    lines.push({ key: 'died', text: `It died in ${f.deathYear}.` });
+    const years = new Date(now).getUTCFullYear() - f.deathYear;
+    lines.push({ key: 'dead-for', text: years > 0 ? `It has been dead for ${plural(years, 'year')}.` : 'It died this year.' });
+  }
+  if (f.deathYear && lastYear !== f.deathYear) {
+    // the archive's last copy of the feed is older than the site's end (The Hairpin): say both, plainly
+    lines.push({ key: 'last-post', text: `The feed was last captured in ${monthYear(f.fetchedAt)}. The newest post in that copy is "${f.lastPostTitle}", from ${longDate(last)}.` });
+  } else {
+    lines.push({ key: 'last-post', text: `Its last post was "${f.lastPostTitle}", on ${longDate(last)}. It stopped posting after that.` });
+  }
+  if (f.farewellPost) lines.push({ key: 'farewell', text: `It said goodbye on ${longDate(f.farewellPost.date)} with a post called "${f.farewellPost.title}".` });
+
+  // Health, judged as of the day the archive copy was made, like the bundled snapshots are.
+  const atCapture = assessAll(f.parsed, f.fetchedAt).byKind[kind];
+  const today = assessAll(f.parsed, now).byKind[kind];
+  const old = Math.floor((f.fetchedAt - last) / DAY);
+  lines.push({ key: 'health', text: `Health score on the day the archive copy was made (${longDate(f.fetchedAt)}): ${atCapture.score}/100, ${atCapture.verdict}. ${newestThen(old)}` });
+  lines.push({ key: 'health-today', text: `The same copy judged today: ${today.score}/100, ${today.verdict}.` });
+  return { lines, atCapture, today };
 }

@@ -16,6 +16,7 @@ import { createState } from './state.js';
 import { selectEdition } from './broadsheet.js';
 import { mountThemePicker } from './theme.js';
 import { loadVault, deathLine, longDate } from '../core/wayback.js';
+import { autopsyView } from '../core/graveyardview.js';
 
 const $ = (id) => document.getElementById(id);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -354,7 +355,8 @@ function renderGraveyard() {
   const byDeath = [...graveyard.feeds].sort((a, b) => a.deathYear - b.deathYear || a.name.localeCompare(b.name));
   list.append(...byDeath.map((f) => el('li', { class: 'grave' },
     el('h3', {}, f.name),
-    el('p', { class: 'death' }, deathLine(f)))));
+    el('p', { class: 'death' }, deathLine(f)),
+    el('details', { class: 'report' }, el('summary', {}, `Autopsy report: ${f.name}`), autopsyView(f)))));
 }
 
 // ---- go -----------------------------------------------------------------------------------------
