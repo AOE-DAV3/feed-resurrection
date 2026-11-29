@@ -140,6 +140,10 @@ test('parseFeed: RSS, Atom, RDF', () => {
   assert.equal(parseFeed(rdf).items[0].date, Date.UTC(2026, 0, 1));
 
   assert.throws(() => parseFeed('<html><body>no</body></html>'), /Not a feed/);
+
+  // entity names that exist on Object.prototype must not resolve to prototype members
+  const proto = parseFeed('<rss><channel><title>a &constructor; &toString; &__proto__; b</title></channel></rss>');
+  assert.equal(proto.title, 'a &constructor; &toString; &__proto__; b');
 });
 
 test('merging by parsed date sorts across formats (raw text would not)', () => {

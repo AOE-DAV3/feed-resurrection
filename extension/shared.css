@@ -1,10 +1,9 @@
-:root {
-  --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6a64; --line: #e4e1d8; --card: #fff;
-  --accent: #b4491f; --good: #1f7a46; --warn: #a66a00; --bad: #b3261e;
-  color-scheme: light dark;
-}
+/* Themes. Light by default; dark when the system asks for it, unless the user picked light;
+   always dark when the user picked dark. --on-* colours are for text placed on that colour. */
+:root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #5f5e58; --line: #e4e1d8; --field: #8d8a80; --card: #fff; --accent: #a8431c; --on-accent: #fff; --good: #1d7343; --warn: #8a5800; --bad: #b3261e; --mark: #ffe08a; --on-mark: #1d1d1b; --focus: #a8431c; color-scheme: light; }
+:root[data-theme="dark"] { --bg: #161614; --fg: #ecebe6; --muted: #a9a89f; --line: #3a3934; --field: #77756d; --card: #1f1f1c; --accent: #f0956a; --on-accent: #1d1d1b; --good: #6fd39a; --warn: #f0bc54; --bad: #ff9a90; --mark: #7a5c00; --on-mark: #fff4d6; --focus: #f0956a; color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #161614; --fg: #ecebe6; --muted: #9b9a92; --line: #2b2a27; --card: #1e1e1b; --accent: #e58a5f; --good: #5cc58a; --warn: #e0a93b; --bad: #f08a82; }
+  :root:not([data-theme="light"]) { --bg: #161614; --fg: #ecebe6; --muted: #a9a89f; --line: #3a3934; --field: #77756d; --card: #1f1f1c; --accent: #f0956a; --on-accent: #1d1d1b; --good: #6fd39a; --warn: #f0bc54; --bad: #ff9a90; --mark: #7a5c00; --on-mark: #fff4d6; --focus: #f0956a; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -12,10 +11,11 @@ a { color: var(--accent); }
 button, input, select { font: inherit; color: inherit; }
 button { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button:disabled { opacity: .55; cursor: default; }
-input, select { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; min-width: 0; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select { border: 1px solid var(--field); background: var(--card); border-radius: 6px; padding: 6px 10px; min-width: 0; }
+::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .row input[type=url], .row input[type=text] { flex: 1; }
 .kindrow span { color: var(--muted); }
@@ -34,3 +34,9 @@ input, select { border: 1px solid var(--line); background: var(--card); border-r
 .hidden, [hidden] { display: none !important; }
 .err { color: var(--bad); }
 .grow { flex-basis: 100%; }
+mark { background: var(--mark); color: var(--on-mark); border-radius: 2px; padding: 0 1px; }
+.theme-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.theme-picker select { font-size: 13px; padding: 2px 6px; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 10; background: var(--card); color: var(--fg); border: 2px solid var(--focus); border-radius: 6px; padding: 6px 12px; }
+.skip-link:focus { top: 8px; }

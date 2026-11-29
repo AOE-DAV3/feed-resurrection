@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="../lib/theme-boot.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feed health — Feed Resurrection</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<main>
+  <nav class="crumbs"><a href="../reader/reader.html">Back to the reader</a></nav>
+  <h1>Feed health</h1>
+  <p class="lead">Every feed you follow, scored from its own saved articles and judged as the kind you chose. Scores are worked out again each time this page opens, so a feed that stops posting loses points as the days go by.</p>
+
+  <div class="bar">
+    <p id="summary" role="status" aria-live="polite"></p>
+    <div class="row">
+      <label for="sort">Sort</label>
+      <select id="sort">
+        <option value="worst">Worst first</option>
+        <option value="quiet">Longest silent first</option>
+        <option value="name">Name</option>
+      </select>
+      <button id="refresh-all" type="button">Refresh all</button>
+    </div>
+  </div>
+
+  <table id="health-table">
+    <caption class="visually-hidden">Health of each subscribed feed</caption>
+    <thead>
+      <tr><th scope="col">Feed</th><th scope="col">Kind</th><th scope="col">Score</th><th scope="col">Last post</th><th scope="col">What's going on</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty" class="empty" hidden>
+    <p>You don't follow any feeds yet. Add one in the reader and its score appears here.</p>
+    <p><a class="button-link" href="../reader/reader.html">Open the reader</a></p>
+  </div>
+
+  <details class="how">
+    <summary>How the score works</summary>
+    <p>Each feed starts at 100. It loses <strong id="pen-dead"></strong> points if it is dead, <strong id="pen-quiet"></strong> if it is quiet, <strong id="pen-spam"></strong> if its articles carry many tracking pixels, and <strong id="pen-volume"></strong> if it posts more than anyone could keep up with. 80 and up is Healthy, 50 to 79 is Mixed, below 50 is Poor.</p>
+    <table class="rules">
+      <caption>The lines for each kind</caption>
+      <thead><tr><th scope="col">Kind</th><th scope="col">Quiet after</th><th scope="col">Dead after</th><th scope="col">Too busy above</th><th scope="col">Spammy above</th></tr></thead>
+      <tbody id="rules"></tbody>
+    </table>
+    <p class="muted">Tracking pixels are a weak signal: RSS strips most trackers, so a clean result here is a floor, not a guarantee about the website itself.</p>
+    <p class="muted">The daily score history is kept on this computer only. It isn't synced.</p>
+  </details>
+</main>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>

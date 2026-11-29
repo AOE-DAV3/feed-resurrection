@@ -31,7 +31,7 @@ test('reader: keyboard shortcuts cover next, previous, mark read, star, open, ma
   }
   assert.match(js, /typing \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/, 'shortcuts must pause while typing and leave browser shortcuts alone');
   // the highlight follows the selection: the old row loses it
-  assert.match(js, /querySelectorAll\('li\.sel'\)\) other\.classList\.remove\('sel'\)/);
+  assert.match(js, /querySelectorAll\('li\.sel'\)\) \{ other\.classList\.remove\('sel'\); other\.setAttribute\('aria-selected', 'false'\); \}/);
 });
 
 test('reader: one-column layout below 700px with a Feeds button', async () => {

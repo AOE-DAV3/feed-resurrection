@@ -61,3 +61,27 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3), plu
 7. Video element for `demo/demo-video.mp4` with written fallback and captions.
 8. Install section with the required label.
 9. No sign-in, no backend.
+
+## R7. Search (round 3)
+1. Search titles and text of all saved articles, in all feeds, from the reader; works offline.
+2. Results newest first, matching words highlighted in the list and the open article.
+3. Case, accents and curly quotes don't affect matching; "quoted words" match as a phrase; all words must match.
+
+## R8. Health dashboard (round 3)
+1. One extension page listing every subscribed feed: score, kind, last post, reason in plain words.
+2. Scores are recomputed on every visit; a daily score history (local only) shows a quiet feed's score dropping.
+3. Feeds never fetched, or failing with nothing saved, are not given an invented score.
+
+## R9. OPML export (round 3)
+1. One click from the reader (and settings) downloads every subscribed feed, with folders and kinds.
+
+## R10. Dark mode (round 3)
+1. Light, dark, or match the system (default), toggled in the reader, popup and settings; no flash on load.
+2. Every screen meets WCAG 2 contrast in both themes: 4.5:1 text, 3:1 large text and field borders.
+
+## R11. Accessibility (round 3)
+1. Every control has an accessible name; focus is always visible and never dropped to the page body.
+2. The article list and article view are fully usable by keyboard; single-key shortcuts can be switched off.
+
+## R12. Performance (round 3)
+1. With 50 feeds and 15,000 saved articles, and with a single 500+ item feed, no action freezes the page and none waits more than a few hundred milliseconds. Measured and reported.

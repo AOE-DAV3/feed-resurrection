@@ -1,10 +1,25 @@
 import { parseXml, child } from './xml.js';
+import { KINDS } from './health.js';
 
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Namespace for the one extra attribute we write (the feed's kind). Other readers ignore it. */
+export const FR_NS = 'https://github.com/AOE-DAV3/feed-resurrection#opml';
 
-/** feeds: [{url, title, folder}] -> OPML 2.0 text. Folders become outline groups. */
-export function exportOpml(feeds, title = 'Feed Resurrection subscriptions') {
-  const line = (f, pad) => `${pad}<outline type="rss" text="${esc(f.title || f.url)}" title="${esc(f.title || f.url)}" xmlUrl="${esc(f.url)}"${f.siteUrl ? ` htmlUrl="${esc(f.siteUrl)}"` : ''}/>`;
+// Escape for an XML attribute or text, and drop characters XML 1.0 forbids (control codes some feeds put in titles).
+const esc = (s) => String(s ?? '')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  .replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
+
+/**
+ * feeds: [{url, title, folder, kind, siteUrl}] -> OPML 2.0 text. Folders become outline groups.
+ * Each feed's kind is kept in an fr:kind attribute so a re-import restores it.
+ */
+export function exportOpml(feeds, { title = 'Feed Resurrection subscriptions', now = Date.now() } = {}) {
+  const line = (f, pad) => {
+    const name = esc(f.title || f.url);
+    const kind = KINDS.includes(f.kind) ? ` fr:kind="${f.kind}"` : '';
+    return `${pad}<outline type="rss" text="${name}" title="${name}" xmlUrl="${esc(f.url)}"${f.siteUrl ? ` htmlUrl="${esc(f.siteUrl)}"` : ''}${kind}/>`;
+  };
   const byFolder = new Map();
   const loose = [];
   for (const f of feeds) {
@@ -17,7 +32,24 @@ export function exportOpml(feeds, title = 'Feed Resurrection subscriptions') {
     ...[...byFolder].map(([name, list]) => `    <outline text="${esc(name)}" title="${esc(name)}">\n${list.map((f) => line(f, '      ')).join('\n')}\n    </outline>`),
     ...loose.map((f) => line(f, '    ')),
   ].join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>${esc(title)}</title></head>\n  <body>\n${body}\n  </body>\n</opml>\n`;
+  const created = new Date(now).toUTCString();
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0" xmlns:fr="${FR_NS}">
+  <head>
+    <title>${esc(title)}</title>
+    <dateCreated>${created}</dateCreated>
+    <docs>https://opml.org/spec2.opml</docs>
+  </head>
+  <body>
+${body}
+  </body>
+</opml>
+`;
+}
+
+/** feed-resurrection-2026-11-29.opml */
+export function opmlFileName(now = Date.now()) {
+  return `feed-resurrection-${new Date(now).toISOString().slice(0, 10)}.opml`;
 }
 
 /**
@@ -56,7 +88,8 @@ export function importOpml(text, { report = false } = {}) {
         if (!url) { skipped++; continue; }
         if (seen.has(url)) { repeated++; continue; }
         seen.add(url);
-        feeds.push({ url, title: label, folder });
+        const kind = o.attrs['fr:kind'];
+        feeds.push(KINDS.includes(kind) ? { url, title: label, folder, kind } : { url, title: label, folder });
       } else {
         walk(o, label || folder);
       }

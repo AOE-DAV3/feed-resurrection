@@ -9,7 +9,7 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3). It 
 ## Run it
 
 ```
-npm test             # 100 tests, no dependencies
+npm test             # 159 tests, no dependencies
 npm run lint         # undefined names and unused variables
 npm run snapshots    # capture real BBC / The Verge / Wait But Why feeds into demo/data/snapshots.js (needs internet)
 npm run build        # pack extension/ into demo/feed-resurrection-extension.zip (one feed-resurrection/ folder inside)
@@ -28,15 +28,25 @@ The demo imports the extension's own code (`../extension/lib/`), so publish the 
 - `extension/lib/syncer.js`: the device key is made on first install and stored in `chrome.storage.local` only.
 - `test/sync.test.js` runs a fake sync store with Chrome's real limits and checks that no feed URL, title, folder or hash appears in it as plain text.
 
+## What's in the reader
+
+- **Search** (`/` in the reader) looks at the titles and text of every saved article in every feed, offline. Case, accents and curly quotes don't matter; "quoted words" match as a phrase.
+- **Feed health** (sidebar link, or the popup) scores every feed you follow and shows how each score has changed.
+- **Export feeds (OPML)** in the sidebar saves every feed, its folder and its kind.
+- **Theme**: Match system, Light or Dark, in the sidebar, popup or settings.
+- **Keyboard**: press `?` in the reader for the full list. Single-letter shortcuts can be switched off there.
+
 ## Limits worth knowing
 
 - Adding a computer: one shows a QR code (Settings, "Show pairing QR code") and the other scans it. Scanning needs the browser's built-in QR reader (`BarcodeDetector`), which some Chrome and Edge builds don't have. There, the Scan button says so, and you type the code shown under the QR instead.
 - Read and unread both sync. Per article, whichever happened last wins. Feed list, folders and stars follow the most recent change. Pairing a new computer joins the two feed lists instead of replacing one.
 - The "feed is posting again" notification is off by default (Settings, Notifications).
 - The extension asks for access to all http(s) sites, because that is how it reads feeds directly without a proxy.
+- Each feed keeps its newest 1,000 articles on this computer, plus anything starred. Lists show 500 at a time, with "Show older articles" for the rest.
+- The health score history (one point per day) stays on this computer and isn't synced.
 - Sync stores about 14 characters per read/unread mark. If Chrome's 100 KB sync quota fills, the oldest marks are dropped first. The settings page says so, and the feed list is never dropped.
 
 ## Testing
 
 - `test/*.test.js` run on Node with no dependencies. `test/helpers/` has an in-memory IndexedDB, a `chrome.storage` stand-in with Chrome's real sync quotas, and a QR reader used to check the encoder.
-- `test/browser/chrome-stub.js` is not shipped. It stands in for `chrome.*` so the real reader, popup and settings pages can be opened in an ordinary browser tab for a visual check.
+- `test/browser/` is not shipped. `chrome-stub.js` stands in for `chrome.*` so the real extension pages open in an ordinary browser tab. `contrast-audit.js` and `a11y-audit.js` check colour contrast, names and focus rings in the page. `perf.js` and `perf-run.js` seed a large library and time the reader.

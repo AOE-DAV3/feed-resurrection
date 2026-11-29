@@ -35,7 +35,13 @@ export function createFakeIndexedDB() {
       if (!names.includes(name)) throw new Error(`store ${name} is not in this transaction`);
       const s = db.stores.get(name);
       const keyOf = (v) => v[s.keyPath];
-      const rowsWhere = (idx, key) => [...s.rows.values()].filter((r) => r[s.indexes.get(idx)] === key);
+      // no key: every row, ordered by the index value then the primary key (as real IndexedDB does)
+      const rowsWhere = (idx, key) => {
+        const f = s.indexes.get(idx);
+        const all = [...s.rows.values()];
+        if (key === undefined) return all.sort((a, b) => (a[f] < b[f] ? -1 : a[f] > b[f] ? 1 : keyOf(a) < keyOf(b) ? -1 : 1));
+        return all.filter((r) => r[f] === key);
+      };
       return {
         get: (key) => request(() => (s.rows.has(key) ? structuredClone(s.rows.get(key)) : undefined)),
         put: (value) => request(() => { s.rows.set(keyOf(value), structuredClone(value)); return keyOf(value); }),
@@ -51,22 +57,33 @@ export function createFakeIndexedDB() {
   }
 
   return {
-    open(name) {
+    open(name, version = 1) {
       const req = { result: null, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
       setTimeout(() => {
         let db = databases.get(name);
-        const isNew = !db;
-        if (isNew) { db = { stores: new Map() }; databases.set(name, db); }
+        if (!db) { db = { stores: new Map(), version: 0 }; databases.set(name, db); }
+        if (version < db.version) {
+          req.error = Object.assign(new Error(`The requested version (${version}) is less than the existing version (${db.version}).`), { name: 'VersionError' });
+          req.onerror?.({ target: req });
+          return;
+        }
         const handle = {
+          get version() { return db.version; },
+          objectStoreNames: { contains: (n) => db.stores.has(n) },
           createObjectStore(storeName, { keyPath }) {
             const s = { keyPath, rows: new Map(), indexes: new Map() };
             db.stores.set(storeName, s);
             return { createIndex: (idxName, path) => s.indexes.set(idxName, path) };
           },
           transaction: (names) => makeTx(db, [].concat(names)),
+          close() {},
         };
         req.result = handle;
-        if (isNew) req.onupgradeneeded?.({ target: req });
+        if (version > db.version) {
+          const oldVersion = db.version;
+          db.version = version;
+          req.onupgradeneeded?.({ target: req, oldVersion, newVersion: version });
+        }
         req.onsuccess?.({ target: req });
       }, 0);
       return req;

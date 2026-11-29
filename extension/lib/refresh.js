@@ -1,6 +1,7 @@
 import { fetchFeed } from './fetcher.js';
 import { listFeeds, updateFeed, saveArticles, latestDate } from './store.js';
 import { detectRevival } from './revival.js';
+import { scoreAndRecord } from './healthlog.js';
 
 /** Off by default. One toggle in settings turns it on. */
 export async function notificationsEnabled() {
@@ -32,9 +33,12 @@ export async function refreshFeed(feed) {
     const added = await saveArticles(feed.url, title, parsed.items);
     await updateFeed(feed.url, { title, lastFetched: Date.now(), lastError: '', siteUrl: parsed.link || feed.siteUrl || '' });
     if (added) await notifyIfRevived(feed, title, previousLatest, parsed.items);
+    await scoreAndRecord({ urls: [feed.url] }).catch(() => {});
     return { url: feed.url, added };
   } catch (e) {
     await updateFeed(feed.url, { lastError: e.message });
+    // a feed that can't be fetched still ages: record its score from what is saved
+    await scoreAndRecord({ urls: [feed.url] }).catch(() => {});
     return { url: feed.url, added: 0, error: e.message };
   }
 }

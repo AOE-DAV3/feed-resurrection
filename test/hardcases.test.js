@@ -137,20 +137,24 @@ test('large feed: 2,000 items (~1 MB) parse and score in well under the 5-second
   assert.equal(all.byKind.blog.heavy, true);
 });
 
-test('large feed: saving 600 items keeps the newest 300 on disk, plus anything starred', async () => {
+test('large feed: a 600-item feed is kept whole; 1,200 keeps the newest 1,000 plus anything starred', async () => {
   const dev = makeDevice(fakeSyncArea());
   await as(dev, async () => {
     const url = 'https://big.example/feed';
     await store.addFeed({ url, title: 'Big', kind: 'news' });
-    const f = parseFeed(bigFeed(600));
-    await store.saveArticles(url, 'Big', f.items.slice(300)); // the 300 oldest first
-    const oldest = (await store.listArticles({ feed: url })).at(-1);
+    const f = parseFeed(bigFeed(1200));
+    await store.saveArticles(url, 'Big', f.items.slice(600)); // the 600 oldest first
+    assert.equal((await store.listArticles({ feed: url, limit: 100000 })).length, 600, 'a 600-item feed must be kept whole');
+    const oldest = (await store.listArticles({ feed: url, limit: 100000 })).at(-1);
     await store.setStar(oldest.id, true);
-    await store.saveArticles(url, 'Big', f.items.slice(0, 300)); // then 300 newer
-    const kept = await store.listArticles({ feed: url, limit: 10000 });
-    assert.equal(kept.length, 301);
+    await store.saveArticles(url, 'Big', f.items.slice(0, 600)); // then 600 newer
+    const kept = await store.listArticles({ feed: url, limit: 100000 });
+    assert.equal(kept.length, 1001);
     assert.equal(kept[0].title, 'Story 0');
     assert.ok(kept.some((a) => a.id === oldest.id && a.starred), 'a starred article was deleted to save space');
+    // the deleted ones are gone from every store, so they can't turn up in a search
+    assert.equal((await store.searchArticles('"story 1100"')).total, 0);
+    assert.equal((await store.searchArticles('"story 999"')).total, 1);
   });
 });
 
@@ -312,7 +316,8 @@ test('offline: an article fetched yesterday is still there, readable, searchable
 
     const [a] = await store.listArticles();
     assert.equal(a.title, 'Saved for the train');
-    assert.equal(a.html, '<p>The full <b>body</b> of the article.</p>');
+    // the reader reads the body when the article is opened; it comes from disk, not the network
+    assert.equal((await store.getArticle(a.id)).html, '<p>The full <b>body</b> of the article.</p>');
     assert.equal(a.link, 'https://yesterday.example/1');
     assert.equal((await store.listArticles({ query: 'full body' })).length, 1);
     await store.setRead(a.id, true);

@@ -59,7 +59,8 @@ export function measure(feed, now = Date.now()) {
   const rawPerDay = dates.length >= 2 ? (span >= 1 ? (dates.length - 1) / span : dates.length) : dates.length === 1 ? 1 / 30 : null;
   // round off floating-point noise so a rate of exactly 50 compares as 50
   const perDay = rawPerDay === null ? null : Math.round(rawPerDay * 1000) / 1000;
-  const pixels = items.reduce((sum, i) => sum + countTrackingPixels(i.html), 0);
+  // stored articles carry a precomputed count (px); freshly parsed ones are counted here
+  const pixels = items.reduce((sum, i) => sum + (typeof i.px === 'number' ? i.px : countTrackingPixels(i.html)), 0);
   return {
     count: items.length,
     latest,

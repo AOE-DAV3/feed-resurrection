@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="../lib/theme-boot.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Feed Resurrection settings</title>
   <link rel="stylesheet" href="../shared.css">
@@ -51,6 +52,12 @@
     <p id="adopt-status" role="status" class="status"></p>
   </section>
 
+  <section id="appearance">
+    <h2>Appearance</h2>
+    <p><label class="theme-picker">Theme <select id="theme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></label></p>
+    <p class="muted">"Match system" follows your computer's light or dark setting. The choice applies to every Feed Resurrection window on this computer.</p>
+  </section>
+
   <section id="notify">
     <h2>Notifications</h2>
     <p><label><input id="notify-on" type="checkbox"> Tell me when a feed I follow starts posting again after a long silence</label></p>
@@ -59,8 +66,9 @@
 
   <section id="opml">
     <h2>Subscriptions (OPML)</h2>
-    <p class="muted">OPML is the standard feed-list file other readers use.</p>
-    <div class="row"><input id="opml-file" type="file" accept=".opml,.xml,text/xml"><button id="opml-import" type="button">Import</button><button id="opml-export" type="button">Export OPML</button></div>
+    <p class="muted">OPML is the standard feed-list file other readers use. Export saves every feed you follow, with its folder, so you can take them to any reader. Import adds the feeds in a file.</p>
+    <label for="opml-file">OPML file to import</label>
+    <div class="row"><input id="opml-file" type="file" accept=".opml,.xml,text/xml"><button id="opml-import" type="button">Import</button><button id="opml-export" type="button">Export all feeds (OPML)</button></div>
     <p id="opml-status" role="status" class="status"></p>
   </section>
 

@@ -7,6 +7,7 @@ const PAGES = [
   ['extension/options/options.html', 'extension/options/options.js'],
   ['extension/reader/reader.html', 'extension/reader/reader.js'],
   ['extension/popup/popup.html', 'extension/popup/popup.js'],
+  ['extension/dashboard/dashboard.html', 'extension/dashboard/dashboard.js'],
   ['demo/index.html', 'demo/demo.js'],
 ];
 

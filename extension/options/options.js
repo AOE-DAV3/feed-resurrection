@@ -1,6 +1,9 @@
 import { getPairingCode, adoptPairingCode, isEnabled, setEnabled, pull, pushNow, getStatus } from '../lib/syncer.js';
-import { listFeeds, subscribeAll, exportEverything, importEverything } from '../lib/store.js';
-import { exportOpml, importOpml } from '../lib/opml.js';
+import { mountThemePicker } from '../lib/theme.js';
+import { subscribeAll, exportEverything, importEverything } from '../lib/store.js';
+import { importOpml } from '../lib/opml.js';
+import { downloadText } from '../lib/download.js';
+import { exportSubscriptions } from '../lib/exportflow.js';
 import { encryptWithPassphrase, decryptWithPassphrase } from '../lib/crypto.js';
 import { guessKind } from '../lib/health.js';
 import { refreshAll } from '../lib/refresh.js';
@@ -9,14 +12,6 @@ import { qrScanSupport, scanForPairingQr } from '../lib/scan.js';
 
 const $ = (id) => document.getElementById(id);
 
-function download(name, text, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 async function showStatus() {
   const s = await getStatus();
@@ -109,7 +104,7 @@ chrome.storage.local.get('notifyRevival').then(({ notifyRevival }) => { $('notif
 $('notify-on').addEventListener('change', (e) => chrome.storage.local.set({ notifyRevival: e.target.checked }));
 
 $('opml-export').addEventListener('click', async () => {
-  download('feed-resurrection.opml', exportOpml(await listFeeds()), 'text/x-opml');
+  $('opml-status').textContent = (await exportSubscriptions()).message;
 });
 
 $('opml-import').addEventListener('click', async () => {
@@ -118,7 +113,7 @@ $('opml-import').addEventListener('click', async () => {
   if (!file) { out.textContent = 'Choose an OPML file first.'; return; }
   try {
     const { feeds: found, skipped, repeated } = importOpml(await file.text(), { report: true });
-    const { added, existing } = await subscribeAll(found, (f) => guessKind(f.url, null));
+    const { added, existing } = await subscribeAll(found, (f) => f.kind || guessKind(f.url, null));
     const notes = [];
     if (existing) notes.push(`${existing} you already follow`);
     if (repeated) notes.push(`${repeated} listed twice in the file`);
@@ -142,7 +137,7 @@ $('bk-export').addEventListener('click', async () => {
   out.textContent = 'Encrypting…';
   try {
     const file = await encryptWithPassphrase(pass, await exportEverything());
-    download(`feed-resurrection-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file), 'application/json');
+    downloadText(`feed-resurrection-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file), 'application/json');
     out.textContent = 'Backup saved. Keep the passphrase safe: without it the file can\'t be opened.';
   } catch (e) {
     out.textContent = e.message;
@@ -164,3 +159,5 @@ $('bk-import').addEventListener('click', async () => {
     out.textContent = e instanceof SyntaxError ? 'That file is not a Feed Resurrection backup.' : e.message;
   }
 });
+
+mountThemePicker(document.getElementById('theme'));

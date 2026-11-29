@@ -10,8 +10,8 @@ export function decodeEntities(s) {
       const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       try { return String.fromCodePoint(code); } catch { return m; }
     }
-    const v = ENTITIES[e.toLowerCase()];
-    return v === undefined ? m : v;
+    const name = e.toLowerCase();
+    return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : m; // own keys only: "&constructor;" stays as written
   });
 }
 

@@ -38,3 +38,11 @@ test/                 node --test
 - **Posts/day (round 2 fix)**: (N - 1) / span for spans of a day or more, rounded to 3 decimals, so a feed posting exactly 50 a day reads 50, not 50.03.
 - **Demo snapshots** are raw XML strings. A scheduled GitHub Action refreshes them. If a snapshot is flagged `synthetic`, the page says so.
 - **Thresholds are inclusive**: a news feed 7 days silent is dead; 3 days is quiet.
+
+## Round 3 additions
+- **Storage layout 2.** `articles` (full HTML, read one at a time), `heads` (small per-article rows: title, source, dates, tracking-pixel count), `texts` (folded search text), plus a `gen` number in `meta` bumped by every article write. Each page keeps heads and texts in memory and re-reads them only when `gen` moves, so changes from other pages and the background worker are picked up. A one-time migration builds heads and texts from a version-1 database.
+- **Search** (`lib/search.js`): fold = NFKD, strip marks, lower case, plain quotes; an ASCII fast path gives identical results. Ranges are mapped back to the original text so highlights cover accented letters. Search text is read one feed at a time and warmed when the reader is idle.
+- **Dashboard** (`lib/dashboard.js`, `lib/healthlog.js`): scores from heads; `health.history` on the feed row, one point per day, 60 days, never synced; trend against the oldest point in the last 30 days.
+- **Theme**: `data-theme` on `<html>`, set by a classic script in `<head>` from localStorage before first paint; dark variables in two identical blocks (chosen, and system with no choice).
+- **Accessibility**: the list is a listbox with a roving tabindex; open(i, { focus }) decides where focus goes; refresh and toggles save and restore focus; actions are announced through one polite live region; shortcuts can be switched off (`fr-keys`).
+- **Paging**: 500 rows per page, `limit + 1` to know if there are more; 1,000 articles kept per feed.

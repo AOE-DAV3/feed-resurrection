@@ -2,42 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="../lib/theme-boot.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Feed Resurrection</title>
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="reader.css">
 </head>
 <body>
+  <a class="skip-link" href="#list" id="skip-list">Skip to the article list</a>
+  <a class="skip-link" href="#detail" id="skip-article">Skip to the open article</a>
   <div id="app">
     <aside id="side" aria-label="Feeds">
-      <div class="brand">Feed Resurrection</div>
+      <h1 class="brand">Feed Resurrection</h1>
       <div class="side-actions">
         <button id="add-btn" class="primary" type="button">Add feed</button>
         <button id="refresh" type="button">Refresh</button>
         <button id="keys" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
         <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Feeds</button>
       </div>
-      <nav id="nav"></nav>
+      <nav id="nav" aria-label="Views and feeds"></nav>
       <div class="side-foot">
+        <a id="health-link" href="../dashboard/dashboard.html">Feed health</a>
+        <button id="export-opml" type="button" class="linklike">Export feeds (OPML)</button>
+        <span id="export-status" class="muted" role="status"></span>
         <a id="settings" href="../options/options.html" target="_blank">Settings, sync &amp; backup</a>
-        <div id="sync-line" class="muted"></div>
+        <div id="sync-line" class="muted" role="status"></div>
+        <label class="theme-picker">Theme <select id="theme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
       </div>
     </aside>
 
     <main id="main">
-      <div id="offline" class="banner" hidden>You're offline. Saved articles are still here.</div>
+      <div id="offline" class="banner" role="status" hidden>You're offline. Saved articles are still here.</div>
       <div id="add-panel" class="panel" hidden></div>
       <header id="list-head">
         <h2 id="title">All articles</h2>
-        <input id="search" type="search" placeholder="Search saved articles" aria-label="Search saved articles">
+        <input id="search" type="search" placeholder="Search all saved articles" aria-label="Search all saved articles, in every feed">
       </header>
+      <p id="result-count" class="muted result-count" role="status" aria-live="polite"></p>
       <div id="feed-tools" class="row" hidden></div>
       <div id="split">
-        <ul id="list" aria-label="Articles"></ul>
-        <article id="detail" aria-live="polite" tabindex="-1"><p class="muted">Select an article, or press j to start. Press ? for all keyboard shortcuts.</p></article>
+        <div id="list-col">
+          <ul id="list" aria-label="Articles" aria-describedby="list-help" tabindex="-1"><li class="empty" role="status">Loading your saved articles…</li></ul>
+          <button id="more" type="button" hidden>Show older articles</button>
+        </div>
+        <p id="list-help" class="visually-hidden">Use the up and down arrow keys to move through articles, and Enter to read one.</p>
+        <article id="detail" tabindex="-1" aria-label="Open article"><p class="muted">Select an article, or press j to start. Press ? for all keyboard shortcuts.</p></article>
       </div>
     </main>
   </div>
+  <p id="announce" class="visually-hidden" role="status" aria-live="polite"></p>
   <script type="module" src="reader.js"></script>
 </body>
 </html>

@@ -2,18 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="../lib/theme-boot.js"></script>
   <title>Feed Resurrection</title>
   <link rel="stylesheet" href="../shared.css">
   <style>
     body { width: 380px; padding: 12px 14px 14px; }
     h1 { font-size: 16px; margin: 0 0 6px; }
-    .top { display: flex; justify-content: space-between; align-items: center; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .top .row { margin: 0; gap: 6px; flex: none; }
+    .top h1 { white-space: nowrap; }
+    .top button { white-space: nowrap; padding: 4px 9px; font-size: 13px; }
     .addform .row:first-child { margin-top: 4px; }
+    .foot { margin-top: 10px; display: flex; justify-content: flex-end; }
   </style>
 </head>
 <body>
-  <div class="top"><h1>Feed Resurrection</h1><button id="open" type="button">Open reader</button></div>
+  <div class="top"><h1>Feed Resurrection</h1><div class="row"><button id="health" type="button">Feed health</button><button id="open" type="button">Open reader</button></div></div>
   <div id="add"></div>
+  <div class="foot"><label class="theme-picker">Theme <select id="theme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
