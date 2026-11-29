@@ -1,3 +1,5 @@
+import { parseHtml } from '../../core/html.js';
+
 // A minimal DOM, enough to boot the real app/app.js in Node and drive its handlers.
 // getElementById creates nodes on demand (the page's HTML isn't parsed here); tests check
 // separately that every id the app uses exists in app/index.html.
@@ -61,6 +63,27 @@ class Node {
   find(tag, text) { return this.all().filter((n) => n.tagName === tag.toUpperCase() && (text === undefined || n.textContent.includes(text))); }
 }
 
+// DOMParser for sanitizeHtml: parses with core/html.js (nothing runs) and exposes the few node
+// properties sanitize.js reads (nodeType, nodeValue, localName, childNodes, getAttribute, outerHTML).
+function parsedNode(n) {
+  if (n.text !== undefined) return { nodeType: 3, nodeValue: n.text };
+  const kids = n.children.map(parsedNode);
+  const attrs = Object.entries(n.attrs).map(([k, v]) => ` ${k}="${String(v).replace(/"/g, '&quot;')}"`).join('');
+  return {
+    nodeType: 1, localName: n.tag, childNodes: kids, outerHTML: `<${n.tag}${attrs}>`,
+    getAttribute: (k) => (k in n.attrs ? n.attrs[k] : null),
+    querySelector(tag) { const stack = [...kids]; while (stack.length) { const c = stack.shift(); if (c.localName === tag) return c; if (c.childNodes) stack.push(...c.childNodes); } return null; },
+  };
+}
+class StubDOMParser {
+  parseFromString(html) {
+    const root = parseHtml(html);
+    const find = (n, tag) => (n.tag === tag ? n : (n.children || []).reduce((hit, c) => hit || (c.tag ? find(c, tag) : null), null));
+    const body = find(root, 'body') || root;
+    return { body: parsedNode({ ...body, tag: 'body' }) };
+  }
+}
+
 export function installDom() {
   const doc = {
     ids: new Map(),
@@ -78,6 +101,7 @@ export function installDom() {
   const opened = [];
   const store = new Map();
   globalThis.document = doc;
+  globalThis.DOMParser = StubDOMParser;
   globalThis.open = (...args) => { opened.push(args); };
   globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
   return { doc, byId: (id) => doc.getElementById(id), opened, store };
