@@ -46,3 +46,11 @@ test/                 node --test
 - **Theme**: `data-theme` on `<html>`, set by a classic script in `<head>` from localStorage before first paint; dark variables in two identical blocks (chosen, and system with no choice).
 - **Accessibility**: the list is a listbox with a roving tabindex; open(i, { focus }) decides where focus goes; refresh and toggles save and restore focus; actions are announced through one polite live region; shortcuts can be switched off (`fr-keys`).
 - **Paging**: 500 rows per page, `limit + 1` to know if there are more; 1,000 articles kept per feed.
+
+## Round 4 additions
+- **Saves** replace stars: meta.saves { id: [v, t, info] } like read marks, with info { t, l, s, d, o } (title, link, source, date, exact save time). Synced as [id, v, t, info], merged per article. Old `starred` lists (local and from older sync copies) become saves.
+- **Folders**: `lib/folders.js` (name rules, sidebar grouping, Unfiled); store `addFolder/renameFolder/deleteFolder/moveFeed`; folder structure syncs with the feed list.
+- **Full text**: `lib/html.js` (forgiving HTML parser), `lib/readable.js` (remove clutter; choose the article: marked body, <article>, <main>, the block holding the feed's own words, then paragraph scoring; serialise an allow-list), `fetchPage` (HTML only, no cookies). Stored on the article as `full`; heads and search text include it.
+- **Directory**: `scripts/directory-candidates.mjs` → `scripts/check-directory.mjs` on GitHub Actions → `extension/lib/directory.js` (only candidates that passed every run). A weekly workflow re-checks the published list.
+- **Reading time**: `lib/readtime.js`, 230 words a minute plus 500 CJK characters a minute; stored as `rt` in heads (layout 3).
+- **Share**: `lib/share.js`; Copy link always, Share… only when `navigator.share` exists.

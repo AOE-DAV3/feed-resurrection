@@ -32,7 +32,7 @@ test('focus is never dropped: redraws restore it, Enter goes to the article, Esc
   const js = await read('extension/reader/reader.js');
   const refresh = js.slice(js.indexOf('async function refresh('), js.indexOf('// ---- wiring'));
   assert.match(refresh, /const keep = focusKey\(\);[\s\S]*restoreFocus\(keep\);/);
-  for (const fn of ['toggleRead', 'toggleStar']) {
+  for (const fn of ['toggleRead', 'toggleSave']) {
     const body = js.slice(js.indexOf(`async function ${fn}(`), js.indexOf('}\n', js.indexOf(`async function ${fn}(`)) + 1);
     assert.match(body, /const keep = focusKey\(\);[\s\S]*restoreFocus\(keep\);[\s\S]*announce\(/, `${fn} must keep focus and announce`);
   }
@@ -45,7 +45,7 @@ test('single-key shortcuts can be switched off (WCAG 2.1.4); list keys keep work
   const js = await read('extension/reader/reader.js');
   assert.match(js, /if \(typing \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey \|\| !shortcutsOn\(\)\) return;/);
   assert.match(js, /localStorage\.getItem\('fr-keys'\) !== 'off'/);
-  assert.match(js, /'Use single-key shortcuts \(j, k, m, s, o, \/, \?\)'/);
+  assert.match(js, /'Use single-key shortcuts \(j, k, m, s, f, c, o, \/, \?\)'/);
   const listHandler = js.slice(js.indexOf("$('list').addEventListener('keydown'"), js.indexOf("document.addEventListener('keydown'"));
   assert.ok(!listHandler.includes('shortcutsOn'), 'arrow keys in the list must not depend on the shortcut setting');
 });
@@ -53,14 +53,15 @@ test('single-key shortcuts can be switched off (WCAG 2.1.4); list keys keep work
 test('sidebar: current view announced, counts in words, failures as text not colour alone', async () => {
   const js = await read('extension/reader/reader.js');
   assert.match(js, /'aria-current': active \? 'page' : null/);
-  assert.match(js, /el\('span', \{ class: 'visually-hidden' \}, ' unread'\)/);
+  assert.match(js, /el\('span', \{ class: 'visually-hidden' \}, ` \$\{countWord\}`\)/);
+  assert.match(js, /navItem\('Saved', nSaved, 'saved', '', '', 'saved'\)/);
   assert.match(js, /error \? el\('span', \{ class: 'err-badge' \}, 'failed'\) : null/);
   assert.match(js, /title: error \? `Last refresh failed: \$\{error\}` : null/);
 });
 
-test('article view: buttons named in words, star state as aria-pressed, new-tab links say so', async () => {
+test('article view: buttons named in words (the save button says what it will do), new-tab links say so', async () => {
   const js = await read('extension/reader/reader.js');
-  assert.match(js, /dataset: \{ action: 'star' \}, 'aria-pressed': a\.starred \? 'true' : 'false'/);
+  assert.match(js, /dataset: \{ action: 'save' \}, onclick: \(\) => toggleSave\(i\) \}, a\.saved \? 'Remove from Saved' : 'Save for later'\)/);
   assert.match(js, /' \(opens in a new tab\)'/);
   assert.match(js, /el\('h2', \{ id: 'article-title', tabindex: '-1' \}/);
 });

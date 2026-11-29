@@ -19,7 +19,7 @@ test('reader: no symbols that depend on the font (☆ ★ rendered as empty boxe
 
 test('reader: every empty state says something useful', async () => {
   const js = await read('extension/reader/reader.js');
-  for (const s of ["You're all caught up", 'Nothing starred yet', 'No saved articles from this feed yet', 'No saved article matches', 'Welcome to Feed Resurrection', 'Add your first feed', 'Import an OPML file']) {
+  for (const s of ["You're all caught up", 'Nothing saved yet', 'No saved articles from this feed yet', 'No saved article matches', 'Welcome to Feed Resurrection', 'Browse starter feeds', 'Paste a feed address', 'Import an OPML file']) {
     assert.ok(js.includes(s), `missing empty state: ${s}`);
   }
 });

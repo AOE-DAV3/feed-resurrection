@@ -85,3 +85,26 @@ A local-first, no-account RSS/Atom reader for Chrome and Edge (Manifest V3), plu
 
 ## R12. Performance (round 3)
 1. With 50 feeds and 15,000 saved articles, and with a single 500+ item feed, no action freezes the page and none waits more than a few hundred milliseconds. Measured and reported.
+
+## R13. Saved articles (round 4)
+1. Save any article for later; a Saved view lists saved articles, most recently saved first; un-saving removes it.
+2. Saved state syncs, encrypted, per article (the later action wins); a computer without the article lists it from the synced title and link.
+3. Saved articles are never pruned and read offline. (Replaces the round 1 "star".)
+
+## R14. Folders (round 4)
+1. Create, rename and delete folders; move feeds between them; feeds without a folder sit in Unfiled.
+2. Each folder shows its unread count; the reader shows one folder or all feeds; folders can be collapsed.
+
+## R15. Full-text fetch (round 4)
+1. "Read full article" fetches the page directly from the site and shows only the article, cleaned and sanitised.
+2. On failure, a plain-words reason, and the excerpt stays. Fetched text is kept for offline reading and search.
+
+## R16. Starter directory (round 4)
+1. Public, free feeds grouped by topic (News, Technology, Science, Design and more), each with a name and one-line description; one tap adds one.
+2. Every listed address was verified working before listing.
+
+## R17. Reading time (round 4)
+1. "N min read" in the list and the article view, from the word count of the text shown.
+
+## R18. Share (round 4)
+1. Copy link, confirmed visibly ("Link copied"); the system share sheet where the browser supports it.

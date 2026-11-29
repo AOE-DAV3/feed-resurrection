@@ -15,10 +15,16 @@ export class SyncKeyError extends Error {}
  * marks: [hash, v, t] where v is 1 (read) or 0 (unread) and t is minutes since the epoch.
  * Keeping the unread marks as well as the read ones is what lets "mark unread" travel
  * between devices. Per article, the mark with the latest t wins.
+ * saves: [hash, v, t, info] the same way, for "save for later": v is 1 (saved) or 0 (removed).
+ * A saved entry carries info { t: title, l: link, s: source, d: date } so a computer that hasn't
+ * downloaded the article can still list it. Like everything here, it is encrypted before writing.
  */
 export function emptyState() {
-  return { feeds: [], folders: [], marks: [], starred: [], updated: 0 };
+  return { feeds: [], folders: [], marks: [], saves: [], updated: 0 };
 }
+
+/** Older copies (and older devices) synced a plain list of starred hashes: those become saves. */
+const savesOf = (p) => p.saves || (p.starred || []).map((h) => [h, 1, 0]);
 
 export const nowMinutes = () => Math.floor(Date.now() / 60000);
 
@@ -26,15 +32,15 @@ export const nowMinutes = () => Math.floor(Date.now() / 60000);
 const encodeMark = ([h, v, t]) => `${h}${v ? 1 : 0}${t.toString(36)}`;
 const decodeMark = (s) => [s.slice(0, 8), s[8] === '1' ? 1 : 0, parseInt(s.slice(9), 36) || 0];
 
-function toPayload(state, keepMarks, keepStarred) {
+function toPayload(state, keepMarks, keepSaves) {
   return {
-    v: 2,
+    v: 3,
     ts: state.updated,
     feeds: state.feeds.map((f) => ({ u: f.url, t: f.title || '', k: f.kind || 'blog', f: f.folder || '' })),
     folders: state.folders,
     // arrays are ordered oldest -> newest, so we keep the tail
     marks: keepMarks ? state.marks.slice(-keepMarks).map(encodeMark) : [],
-    starred: keepStarred ? state.starred.slice(-keepStarred) : [],
+    saves: keepSaves ? state.saves.slice(-keepSaves) : [],
   };
 }
 
@@ -43,7 +49,7 @@ function fromPayload(p) {
     feeds: (p.feeds || []).map((f) => ({ url: f.u, title: f.t, kind: f.k, folder: f.f })),
     folders: p.folders || [],
     marks: (p.marks || []).map(decodeMark),
-    starred: p.starred || [],
+    saves: savesOf(p),
     updated: p.ts || 0,
   };
 }
@@ -70,31 +76,31 @@ export async function pack(state, keyBytes, budget = BUDGET_BYTES) {
   };
 
   let keepMarks = state.marks.length;
-  let keepStarred = state.starred.length;
-  let best = await attempt(keepMarks, keepStarred);
+  let keepSaves = state.saves.length;
+  let best = await attempt(keepMarks, keepSaves);
 
   if (best.bytes > budget) {
     // Binary search the largest mark history that fits.
     let lo = 0, hi = keepMarks, found = null;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const a = await attempt(mid, keepStarred);
+      const a = await attempt(mid, keepSaves);
       if (a.bytes <= budget) { found = { mid, a }; lo = mid + 1; } else hi = mid - 1;
     }
     if (found) {
       keepMarks = found.mid;
       best = found.a;
     } else {
-      // Even with no marks it does not fit: trim starred, newest kept.
+      // Even with no marks it does not fit: trim the oldest saves, newest kept.
       keepMarks = 0;
-      lo = 0; hi = keepStarred;
+      lo = 0; hi = keepSaves;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         const a = await attempt(0, mid);
         if (a.bytes <= budget) { found = { mid, a }; lo = mid + 1; } else hi = mid - 1;
       }
-      if (!found) return { fits: false, bytes: (await attempt(0, 0)).bytes, droppedMarks: state.marks.length, droppedStarred: state.starred.length };
-      keepStarred = found.mid;
+      if (!found) return { fits: false, bytes: (await attempt(0, 0)).bytes, droppedMarks: state.marks.length, droppedSaves: state.saves.length };
+      keepSaves = found.mid;
       best = found.a;
     }
   }
@@ -103,17 +109,17 @@ export async function pack(state, keyBytes, budget = BUDGET_BYTES) {
     items: best.items,
     bytes: best.bytes,
     droppedMarks: state.marks.length - keepMarks,
-    droppedStarred: state.starred.length - keepStarred,
+    droppedSaves: state.saves.length - keepSaves,
   };
 }
 
 /** Plain-words status for the settings page. Never silent about trimming or failure. */
 export function describe(result) {
   if (!result.ok) return result.message;
-  if (result.droppedMarks || result.droppedStarred) {
+  if (result.droppedMarks || result.droppedSaves) {
     const bits = [];
     if (result.droppedMarks) bits.push(`the oldest ${result.droppedMarks} read/unread marks`);
-    if (result.droppedStarred) bits.push(`the oldest ${result.droppedStarred} stars`);
+    if (result.droppedSaves) bits.push(`the oldest ${result.droppedSaves} saved articles`);
     return `Sync is nearly full, so ${bits.join(' and ')} were left out of the synced copy. Your feed list is intact, and everything is still on this device.`;
   }
   return 'Synced.';
@@ -163,7 +169,7 @@ export async function writeSync(area, state, keyBytes) {
   }
   const stale = Object.keys(previous).filter((k) => !(k in packed.items));
   if (stale.length && !removedPrevious) await area.remove(stale);
-  const result = { ok: true, droppedMarks: packed.droppedMarks, droppedStarred: packed.droppedStarred, bytes: packed.bytes };
+  const result = { ok: true, droppedMarks: packed.droppedMarks, droppedSaves: packed.droppedSaves, bytes: packed.bytes };
   result.message = describe(result);
   return result;
 }
@@ -197,8 +203,8 @@ export function mergeMarks(a, b) {
 
 /**
  * Merge a remote copy into the local one.
- * Feed list, folders and stars: the copy with the newer `updated` wins (`updated` only moves when
- * those change, not on read marks). Read/unread marks: merged per article, latest mark wins.
+ * Feed list and folders: the copy with the newer `updated` wins (`updated` only moves when those
+ * change). Read/unread marks and saves: merged per article, the latest action wins.
  */
 export function merge(local, remote) {
   if (!remote) return local;
@@ -207,7 +213,7 @@ export function merge(local, remote) {
     feeds: newer.feeds,
     folders: newer.folders,
     marks: mergeMarks(remote.marks, local.marks),
-    starred: newer.starred,
+    saves: mergeMarks(savesOf(remote), savesOf(local)),
     updated: Math.max(local.updated, remote.updated),
   };
 }

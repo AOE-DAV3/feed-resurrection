@@ -29,8 +29,19 @@
 - [x] 7. Write-up credits: 16.89, 25.76, 54.57
 - [x] 8. Final acceptance check, commit, push, Pages deploy
 
+## Round 4 (one feature at a time; full suite green before the next)
+- [x] 1. Saved articles (replaces stars; per-article sync; stubs) — test/saved.test.js (168 green)
+- [x] 2. Folders: create, rename, delete, move, Unfiled, counts, collapse — test/folders.test.js (177 green)
+- [x] 3. Full-text fetch with plain failures — test/fulltext.test.js; tuned on real pages via GitHub Actions (193 green)
+- [x] 4. Starter directory, 24 feeds verified on 8 runs — test/directory.test.js (200 green)
+- [x] 5. Reading time — test/readtime.test.js (207 green)
+- [x] 6. Copy link / share — test/share.test.js (211 green)
+- [x] 7. Write-up (round 4 credits figure from the user)
+- [x] 8. Final acceptance check, commit, push, Pages deploy
+
 ## Open
 - [ ] Real feed snapshots in the repo (CI captures them at deploy; the committed file is placeholder data)
 - [ ] demo/demo-video.mp4
 - [ ] Load the extension unpacked in real Chrome/Edge; sync two signed-in profiles; scan the pairing QR with a real camera
 - [ ] Screen-reader pass with NVDA, JAWS or VoiceOver
+- [ ] Round 4 credits figure in WRITEUP-KIRO.md

@@ -15,15 +15,15 @@ export function normaliseUrl(input) {
 }
 
 /** What an HTTP status means, in words a reader can act on. */
-export function explainStatus(status) {
-  if (status === 404 || status === 410) return `Nothing was found at that address (the site said ${status}). Check it, or paste the site's home page and the feed will be looked for there.`;
-  if (status === 401 || status === 403) return `The site refused to share this feed (it said ${status}). It may need a login, which Feed Resurrection doesn't use.`;
+export function explainStatus(status, what = 'feed') {
+  if (status === 404 || status === 410) return what === 'page' ? `The article's page wasn't found (the site said ${status}). It may have moved or been taken down.` : `Nothing was found at that address (the site said ${status}). Check it, or paste the site's home page and the feed will be looked for there.`;
+  if (status === 401 || status === 403) return `The site refused to share this ${what} (it said ${status}). It may need a login, which Feed Resurrection doesn't use.`;
   if (status === 429) return 'The site says it has had too many requests. Try again in a few minutes.';
   if (status >= 500) return `The site is having problems right now (it said ${status}). Try again later.`;
-  return `The site didn't send the feed (it said ${status}).`;
+  return `The site didn't send the ${what} (it said ${status}).`;
 }
 
-async function getText(url, timeoutMs) {
+async function getText(url, timeoutMs, accept = 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5', what = 'feed') {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -33,12 +33,13 @@ async function getText(url, timeoutMs) {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-cache',
-      headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
+      headers: { Accept: accept },
     });
-    if (!res.ok) throw new Error(explainStatus(res.status));
+    if (!res.ok) throw new Error(explainStatus(res.status, what));
+    const type = (res.headers && typeof res.headers.get === 'function' && res.headers.get('content-type')) || '';
     const text = await res.text();
-    if (text.length > MAX_BYTES) throw new Error('That feed is larger than 8 MB, too big to read.');
-    return { text, url: res.url || url };
+    if (text.length > MAX_BYTES) throw new Error(`That ${what} is larger than 8 MB, too big to read.`);
+    return { text, url: res.url || url, type };
   } catch (e) {
     if (e.name === 'AbortError') {
       const secs = Math.max(1, Math.round(timeoutMs / 1000));
@@ -79,4 +80,19 @@ export async function fetchFeed(input, { timeoutMs = 5000 } = {}) {
     ({ text, url: finalUrl } = await getText(alt, timeoutMs));
     return { feed: parseFeed(text, finalUrl), url: finalUrl };
   }
+}
+
+/**
+ * Fetch an article's web page, directly from the site (no cookies, no proxy). Only HTML is accepted:
+ * a link to a PDF, picture or download is refused in plain words.
+ */
+export async function fetchPage(input, { timeoutMs = 10000 } = {}) {
+  const url = normaliseUrl(input);
+  const r = await getText(url, timeoutMs, 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1', 'page');
+  const t = r.type.toLowerCase();
+  if (t && !/html|xml|text\/plain/.test(t)) {
+    const what = /pdf/.test(t) ? 'a PDF' : /image/.test(t) ? 'a picture' : /audio|video/.test(t) ? 'audio or video' : 'a file';
+    throw new Error(`That link goes to ${what}, not a web page, so there's no article text to show.`);
+  }
+  return r;
 }

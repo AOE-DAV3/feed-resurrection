@@ -2,7 +2,7 @@
 const browser = ['document', 'window', 'navigator', 'chrome', 'indexedDB', 'crypto', 'fetch', 'URL', 'Blob', 'Response',
   'AbortController', 'TextEncoder', 'TextDecoder', 'CompressionStream', 'DecompressionStream', 'DOMParser', 'Intl',
   'setTimeout', 'clearTimeout', 'btoa', 'atob', 'confirm', 'console', 'structuredClone', 'HTMLMediaElement',
-  'location', 'BarcodeDetector', 'Buffer', 'process', 'globalThis', 'performance', 'NodeFilter', 'localStorage', 'getComputedStyle', 'CSS', 'requestAnimationFrame', 'PerformanceObserver', 'MutationObserver', 'setInterval', 'clearInterval', 'KeyboardEvent', 'Event'];
+  'location', 'BarcodeDetector', 'Buffer', 'process', 'globalThis', 'performance', 'NodeFilter', 'localStorage', 'getComputedStyle', 'CSS', 'requestAnimationFrame', 'PerformanceObserver', 'MutationObserver', 'setInterval', 'clearInterval', 'KeyboardEvent', 'Event', 'DOMException'];
 export default [
   { ignores: ['demo/data/**'] },
   {

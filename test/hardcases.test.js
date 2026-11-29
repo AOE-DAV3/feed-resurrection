@@ -137,7 +137,7 @@ test('large feed: 2,000 items (~1 MB) parse and score in well under the 5-second
   assert.equal(all.byKind.blog.heavy, true);
 });
 
-test('large feed: a 600-item feed is kept whole; 1,200 keeps the newest 1,000 plus anything starred', async () => {
+test('large feed: a 600-item feed is kept whole; 1,200 keeps the newest 1,000 plus anything saved', async () => {
   const dev = makeDevice(fakeSyncArea());
   await as(dev, async () => {
     const url = 'https://big.example/feed';
@@ -146,12 +146,12 @@ test('large feed: a 600-item feed is kept whole; 1,200 keeps the newest 1,000 pl
     await store.saveArticles(url, 'Big', f.items.slice(600)); // the 600 oldest first
     assert.equal((await store.listArticles({ feed: url, limit: 100000 })).length, 600, 'a 600-item feed must be kept whole');
     const oldest = (await store.listArticles({ feed: url, limit: 100000 })).at(-1);
-    await store.setStar(oldest.id, true);
+    await store.setSaved(oldest.id, true);
     await store.saveArticles(url, 'Big', f.items.slice(0, 600)); // then 600 newer
     const kept = await store.listArticles({ feed: url, limit: 100000 });
     assert.equal(kept.length, 1001);
     assert.equal(kept[0].title, 'Story 0');
-    assert.ok(kept.some((a) => a.id === oldest.id && a.starred), 'a starred article was deleted to save space');
+    assert.ok(kept.some((a) => a.id === oldest.id && a.saved), 'a saved article was deleted to save space');
     // the deleted ones are gone from every store, so they can't turn up in a search
     assert.equal((await store.searchArticles('"story 1100"')).total, 0);
     assert.equal((await store.searchArticles('"story 999"')).total, 1);

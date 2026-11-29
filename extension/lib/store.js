@@ -3,20 +3,22 @@
 // Layout (version 2), so that no screen has to read every article's HTML:
 //   feeds     one row per subscribed feed
 //   articles  the full article: HTML, author, enclosure. Read one at a time, when an article is opened.
-//   heads     a small row per article (title, source, date, tracking-pixel count). Lists, counts and
+//   heads     a small row per article (title, source, date, tracking-pixel count, reading time). Lists, counts and
 //             health scores use only these, and each page keeps them in memory.
 //   texts     the folded search text per article. Read only when searching, then kept in memory.
-//   meta      folders, read marks, stars; plus a generation number that goes up whenever articles are
+//   meta      folders, read marks, saves; plus a generation number that goes up whenever articles are
 //             added or removed, so every page (and the background worker) knows when its copy is stale.
 import { shortHash } from './crypto.js';
 import { emptyState, nowMinutes, mergeMarks } from './sync.js';
-import { searchText, queryTerms, matchesAll, SEARCH_VERSION } from './search.js';
+import { searchText, queryTerms, matchesAll, plainText, SEARCH_VERSION } from './search.js';
+import { readingMinutes } from './readtime.js';
 import { countTrackingPixels } from './health.js';
+import { checkFolderName, cleanFolderName } from './folders.js';
 
 const DB_NAME = 'feed-resurrection';
 const DB_VERSION = 2;
-const LAYOUT = 2;
-const KEEP_PER_FEED = 1000; // per feed, newest first; starred articles are always kept
+const LAYOUT = 3; // 3: reading time in heads; search text includes fetched full text
+const KEEP_PER_FEED = 1000; // per feed, newest first; saved articles are always kept
 let dbp;
 let headCache = null; // { gen, rows (newest first), byId }
 let textCache = null; // { gen, map: id -> folded text }
@@ -24,10 +26,11 @@ let textCache = null; // { gen, map: id -> folded text }
 const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const txDone = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
 
-const headOf = (a) => ({ id: a.id, feed: a.feed, source: a.source, title: a.title, link: a.link, date: a.date ?? null, sortDate: a.sortDate, px: countTrackingPixels(a.html) });
-const textOf = (a) => ({ id: a.id, feed: a.feed, search: searchText(a.title, a.html), sv: SEARCH_VERSION });
+// rt: reading time in minutes, of the full text when it has been fetched, else of the feed's text
+const headOf = (a) => ({ id: a.id, feed: a.feed, source: a.source, title: a.title, link: a.link, date: a.date ?? null, sortDate: a.sortDate, px: countTrackingPixels(a.html), rt: readingMinutes(plainText(a.full?.html || a.html)) });
+const textOf = (a) => ({ id: a.id, feed: a.feed, search: searchText(a.title, a.full?.html ? `${a.html || ''} ${a.full.html}` : a.html), sv: SEARCH_VERSION });
 
-/** Articles saved before layout 2 get their heads and search texts built once. */
+/** Articles saved by an older layout get their heads and search texts (re)built once. */
 async function migrate(d) {
   const tx0 = d.transaction(['meta'], 'readonly');
   const layout = await reqP(tx0.objectStore('meta').get('layout'));
@@ -79,12 +82,17 @@ async function run(stores, mode, fn) {
 
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
-// ---- meta: folders, read marks, stars, last structural change -------------------------------
+// ---- meta: folders, read marks, saves, last structural change --------------------------------
 
 async function getMeta() {
   const m = await run(['meta'], 'readonly', (tx) => req(tx.objectStore('meta').get('state')));
-  const meta = m || { key: 'state', folders: [], marks: {}, starred: [], updated: 0 };
+  const meta = m || { key: 'state', folders: [], marks: {}, saves: {}, updated: 0 };
   if (!meta.marks) meta.marks = {};
+  if (!meta.saves) meta.saves = {};
+  if (meta.starred) { // older shape: starred articles become saved ones
+    for (const h of meta.starred) if (!meta.saves[h]) meta.saves[h] = [1, 1];
+    delete meta.starred;
+  }
   if (meta.read) { // older shape: a plain list of read hashes
     for (const h of meta.read) if (!meta.marks[h]) meta.marks[h] = [1, 1];
     delete meta.read;
@@ -93,6 +101,10 @@ async function getMeta() {
 }
 
 const readSet = (meta) => new Set(Object.entries(meta.marks).filter(([, v]) => v[0] === 1).map(([h]) => h));
+const savedSet = (meta) => new Set(Object.entries(meta.saves).filter(([, v]) => v[0] === 1).map(([h]) => h));
+// saves are kept as { id: [v, t, info] } here and as [id, v, t, info] in the sync state
+const savesToList = (saves) => Object.entries(saves).map(([h, [v, t, info]]) => (info ? [h, v, t, info] : [h, v, t])).sort((a, b) => a[2] - b[2]);
+const listToSaves = (list) => Object.fromEntries(list.map(([h, v, t, info]) => [h, info ? [v, t, info] : [v, t]]));
 const marksToList = (marks) => Object.entries(marks).map(([h, [v, t]]) => [h, v, t]).sort((a, b) => a[2] - b[2]);
 const listToMarks = (list) => Object.fromEntries(list.map(([h, v, t]) => [h, [v, t]]));
 
@@ -168,7 +180,8 @@ export async function listFeeds() {
   return feeds.sort((a, b) => (a.title || a.url).localeCompare(b.title || b.url));
 }
 
-export async function addFeed({ url, title = '', kind = 'blog', folder = '', siteUrl = '' }) {
+export async function addFeed({ url, title = '', kind = 'blog', folder: rawFolder = '', siteUrl = '' }) {
+  const folder = cleanFolderName(rawFolder);
   const m = await getMeta();
   if (folder && !m.folders.includes(folder)) m.folders.push(folder);
   m.updated = Date.now();
@@ -192,7 +205,8 @@ export async function subscribeAll(list, kindFor = () => 'blog') {
   return { added, existing };
 }
 
-export async function updateFeed(url, patch) {
+export async function updateFeed(url, patch0) {
+  const patch = 'folder' in patch0 ? { ...patch0, folder: cleanFolderName(patch0.folder) } : patch0;
   const m = await getMeta();
   const cur = (await listFeeds()).find((f) => f.url === url);
   if (!cur) return;
@@ -224,13 +238,49 @@ async function deleteFeedArticles(tx, url) {
   if (ids.size) await bumpGen(tx);
 }
 
+/** Create a folder. Returns { ok, name } or { ok: false, message } in plain words. */
 export async function addFolder(name) {
   const m = await getMeta();
-  if (name && !m.folders.includes(name)) {
-    m.folders.push(name);
-    m.updated = Date.now();
-    await putMeta(m);
-  }
+  const check = checkFolderName(name, m.folders);
+  if (!check.ok) return check;
+  m.folders.push(check.name);
+  m.updated = Date.now();
+  await putMeta(m);
+  return check;
+}
+
+/** Rename a folder; its feeds move with it. */
+export async function renameFolder(from, to) {
+  const m = await getMeta();
+  if (!m.folders.includes(from)) return { ok: false, message: `There is no folder called "${from}".` };
+  const check = checkFolderName(to, m.folders, from);
+  if (!check.ok) return check;
+  m.folders = m.folders.map((f) => (f === from ? check.name : f));
+  m.updated = Date.now();
+  await putMeta(m);
+  const feeds = (await listFeeds()).filter((f) => f.folder === from);
+  await run(['feeds'], 'readwrite', (tx) => { for (const f of feeds) tx.objectStore('feeds').put({ ...f, folder: check.name }); });
+  return { ok: true, name: check.name, moved: feeds.length };
+}
+
+/** Delete a folder. Its feeds become unfiled; no feed or article is removed. */
+export async function deleteFolder(name) {
+  const m = await getMeta();
+  const feeds = (await listFeeds()).filter((f) => f.folder === name);
+  if (!m.folders.includes(name) && !feeds.length) return { ok: false, message: `There is no folder called "${name}".` };
+  m.folders = m.folders.filter((f) => f !== name);
+  m.updated = Date.now();
+  await putMeta(m);
+  await run(['feeds'], 'readwrite', (tx) => { for (const f of feeds) tx.objectStore('feeds').put({ ...f, folder: '' }); });
+  return { ok: true, moved: feeds.length };
+}
+
+/** Move a feed into a folder ('' = Unfiled). The folder must exist. */
+export async function moveFeed(url, folder) {
+  const m = await getMeta();
+  if (folder && !m.folders.includes(folder)) return { ok: false, message: `There is no folder called "${folder}".` };
+  await updateFeed(url, { folder: folder || '' });
+  return { ok: true };
 }
 
 export async function listFolders() {
@@ -254,7 +304,7 @@ export async function saveArticles(feedUrl, feedTitle, items) {
   const heads = rows.map(headOf);
   const texts = rows.map(textOf);
   const meta = await getMeta();
-  const starred = new Set(meta.starred);
+  const saved = savedSet(meta);
   return run(ARTICLE_STORES, 'readwrite', async (tx) => {
     const H = tx.objectStore('heads');
     let added = 0;
@@ -265,12 +315,12 @@ export async function saveArticles(feedUrl, feedTitle, items) {
       tx.objectStore('texts').put(texts[i]);
       added++;
     }
-    // Keep storage bounded: newest KEEP_PER_FEED per feed, plus anything starred.
+    // Keep storage bounded: newest KEEP_PER_FEED per feed, plus anything saved.
     const mine = await req(H.index('feed').getAll(feedUrl));
     mine.sort((x, y) => y.sortDate - x.sortDate);
     let pruned = 0;
     for (const old of mine.slice(KEEP_PER_FEED)) {
-      if (starred.has(old.id)) continue;
+      if (saved.has(old.id)) continue;
       for (const st of ['articles', 'heads', 'texts']) tx.objectStore(st).delete(old.id);
       pruned++;
     }
@@ -279,11 +329,28 @@ export async function saveArticles(feedUrl, feedTitle, items) {
   });
 }
 
-/** One full article (HTML, author, enclosure), with its read and starred state. */
+/**
+ * Keep the full text fetched from an article's web page, so it reads offline and can be searched.
+ * `full` is { html, from, title }.
+ */
+export async function saveFullText(id, full) {
+  return run(ARTICLE_STORES, 'readwrite', async (tx) => {
+    const a = await req(tx.objectStore('articles').get(id));
+    if (!a) return false;
+    const row = { ...a, full: { html: full.html, from: full.from || a.link, title: full.title || '', at: Date.now() } };
+    tx.objectStore('articles').put(row);
+    tx.objectStore('texts').put(textOf(row));
+    tx.objectStore('heads').put(headOf(row)); // reading time now counts the full text
+    await bumpGen(tx);
+    return true;
+  });
+}
+
+/** One full article (HTML, author, enclosure), with its read and saved state. */
 export async function getArticle(id) {
   const [a, meta] = await Promise.all([run(['articles'], 'readonly', (tx) => req(tx.objectStore('articles').get(id))), getMeta()]);
   if (!a) return null;
-  return { ...a, read: readSet(meta).has(id), starred: meta.starred.includes(id) };
+  return { ...a, read: readSet(meta).has(id), saved: savedSet(meta).has(id) };
 }
 
 async function withBodies(items) {
@@ -294,13 +361,14 @@ async function withBodies(items) {
 
 /**
  * Articles for a list, newest first: small rows without HTML (add { withBody: true } to include it).
- * Filters: one feed, one folder, unread only, starred only, a search query.
+ * Filters: one feed, one folder, unfiled feeds only, unread only, a search query.
  */
-export async function listArticles({ feed, folder, unread, starred, query, limit = 500, withBody = false } = {}) {
-  const [{ rows }, meta, feeds] = await Promise.all([getHeads(), getMeta(), folder ? listFeeds() : null]);
+export async function listArticles({ feed, folder, unfiled, unread, query, limit = 500, withBody = false } = {}) {
+  const [{ rows }, meta, feeds] = await Promise.all([getHeads(), getMeta(), folder || unfiled ? listFeeds() : null]);
   const read = readSet(meta);
-  const stars = new Set(meta.starred);
-  const inFolder = folder ? new Set(feeds.filter((f) => f.folder === folder).map((f) => f.url)) : null;
+  const saved = savedSet(meta);
+  const inFolder = folder ? new Set(feeds.filter((f) => f.folder === folder).map((f) => f.url))
+    : unfiled ? new Set(feeds.filter((f) => !f.folder || !meta.folders.includes(f.folder)).map((f) => f.url)) : null;
   const terms = queryTerms(query);
   const texts = terms.length ? (await getTexts()).map : null;
   const out = [];
@@ -308,9 +376,8 @@ export async function listArticles({ feed, folder, unread, starred, query, limit
     if (feed && h.feed !== feed) continue;
     if (inFolder && !inFolder.has(h.feed)) continue;
     if (unread && read.has(h.id)) continue;
-    if (starred && !stars.has(h.id)) continue;
     if (texts && !matchesAll(texts.get(h.id) || '', terms)) continue;
-    out.push({ ...h, read: read.has(h.id), starred: stars.has(h.id) });
+    out.push({ ...h, read: read.has(h.id), saved: saved.has(h.id) });
     if (out.length >= limit) break;
   }
   return withBody ? withBodies(out) : out;
@@ -325,13 +392,13 @@ export async function searchArticles(query, { limit = 500 } = {}) {
   if (!terms.length) return { items: [], total: 0, terms };
   const [{ rows }, { map }, meta] = await Promise.all([getHeads(), getTexts(), getMeta()]);
   const read = readSet(meta);
-  const stars = new Set(meta.starred);
+  const saved = savedSet(meta);
   const hits = [];
   let total = 0;
   for (const h of rows) {
     if (!matchesAll(map.get(h.id) || '', terms)) continue;
     total++;
-    if (hits.length < limit) hits.push({ ...h, read: read.has(h.id), starred: stars.has(h.id) });
+    if (hits.length < limit) hits.push({ ...h, read: read.has(h.id), saved: saved.has(h.id) });
   }
   return { items: await withBodies(hits), total, terms };
 }
@@ -380,13 +447,42 @@ export async function markAllRead(ids) {
   await putMeta(m);
 }
 
-export async function setStar(id, value) {
-  const m = await getMeta();
-  const has = m.starred.includes(id);
-  if (value && !has) m.starred.push(id);
-  if (!value && has) m.starred = m.starred.filter((x) => x !== id);
-  m.updated = Date.now();
+/**
+ * Save an article for later, or remove it from Saved. Like read marks, both are recorded with a
+ * time so the latest action wins when two computers disagree. A save carries the article's title,
+ * link, source and date, so a computer that hasn't downloaded it can still list it.
+ */
+export async function setSaved(id, value) {
+  const [m, { byId }] = await Promise.all([getMeta(), getHeads()]);
+  const cur = m.saves[id];
+  if (cur ? cur[0] === (value ? 1 : 0) : !value) return;
+  const t = Math.max(nowMinutes(), cur ? cur[1] + 1 : 0);
+  const h = byId.get(id);
+  // o: the exact time of saving (ms). Sync merges by the minute t; o keeps the Saved list in order.
+  const info = value ? { ...(h ? { t: h.title, l: h.link || '', s: h.source || '', d: h.date ?? null } : cur?.[2]), o: Date.now() } : undefined;
+  m.saves[id] = info ? [1, t, info] : [value ? 1 : 0, t];
   await putMeta(m);
+}
+
+/**
+ * Saved articles, most recently saved first. Articles on this computer come with their read state
+ * and can be read offline. Ones saved on another computer and not downloaded here come back as
+ * { stub: true } rows with the title and link from the synced save.
+ */
+export async function listSaved({ limit = 500 } = {}) {
+  const [{ byId }, meta] = await Promise.all([getHeads(), getMeta()]);
+  const read = readSet(meta);
+  const when = ([, [, t, info]]) => info?.o ?? t * 60000;
+  const entries = Object.entries(meta.saves).filter(([, v]) => v[0] === 1).sort((a, b) => when(b) - when(a)).slice(0, limit);
+  return entries.map(([id, [, t, info]]) => {
+    const h = byId.get(id);
+    if (h) return { ...h, read: read.has(id), saved: true, savedAt: t };
+    return { id, stub: true, saved: true, savedAt: t, title: info?.t || '(saved article)', link: info?.l || '', source: info?.s || '', date: info?.d ?? null, read: read.has(id) };
+  });
+}
+
+export async function savedCount() {
+  return savedSet(await getMeta()).size;
 }
 
 export async function unreadCounts() {
@@ -401,7 +497,7 @@ export async function unreadCounts() {
 
 export async function getSyncState() {
   const [feeds, m] = await Promise.all([listFeeds(), getMeta()]);
-  return { feeds, folders: m.folders, marks: marksToList(m.marks), starred: m.starred, updated: m.updated };
+  return { feeds, folders: m.folders, marks: marksToList(m.marks), saves: savesToList(m.saves), updated: m.updated };
 }
 
 /** Make local feeds match a merged state. Articles of feeds that disappeared are removed. */
@@ -421,7 +517,7 @@ export async function applySyncState(state) {
       tx.objectStore('feeds').put({ siteUrl: '', lastFetched: 0, lastError: '', ...cur, url: f.url, title: f.title || cur?.title || '', kind: f.kind, folder: f.folder });
     }
   });
-  await putMeta({ key: 'state', folders: state.folders, marks: listToMarks(state.marks), starred: state.starred, updated: state.updated });
+  await putMeta({ key: 'state', folders: state.folders, marks: listToMarks(state.marks), saves: listToSaves(state.saves || []), updated: state.updated });
 }
 
 // ---- backup ---------------------------------------------------------------------------------
@@ -441,7 +537,7 @@ export async function importEverything(data) {
     feeds: [...feedMap.values()],
     folders: [...new Set([...cur.folders, ...(data.folders || [])])],
     marks: mergeMarks(data.marks || (data.read || []).map((h) => [h, 1, 1]), cur.marks),
-    starred: [...new Set([...cur.starred, ...(data.starred || [])])],
+    saves: mergeMarks(data.saves || (data.starred || []).map((h) => [h, 1, 1]), cur.saves),
     updated: Date.now(),
   };
   await applySyncState(merged);

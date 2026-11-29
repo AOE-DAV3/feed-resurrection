@@ -1,7 +1,7 @@
 // Full-text search over saved articles. Pure functions, no DOM, so it runs in the service worker,
 // the reader and Node tests. Matching ignores case, accents and curly-vs-straight quotes, and works
 // on whatever is saved in IndexedDB, so it needs no network.
-import { decodeEntities } from './xml.js';
+import { decodeHtml } from './html.js';
 
 export const SEARCH_VERSION = 2;
 
@@ -40,16 +40,6 @@ function foldWithMap(text) {
   return { folded, map };
 }
 
-// Named HTML entities that feed HTML commonly uses (the XML decoder only knows the five XML ones).
-const HTML_ENTITIES = {
-  rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201d', ldquo: '\u201c', sbquo: '\u201a', bdquo: '\u201e',
-  mdash: '\u2014', ndash: '\u2013', hellip: '\u2026', middot: '\u00b7', bull: '\u2022', laquo: '\u00ab', raquo: '\u00bb',
-  copy: '\u00a9', reg: '\u00ae', trade: '\u2122', euro: '\u20ac', pound: '\u00a3', yen: '\u00a5', cent: '\u00a2',
-  deg: '\u00b0', times: '\u00d7', divide: '\u00f7', frac12: '\u00bd', shy: '',
-  eacute: '\u00e9', egrave: '\u00e8', aacute: '\u00e1', agrave: '\u00e0', iacute: '\u00ed', oacute: '\u00f3', uacute: '\u00fa',
-  auml: '\u00e4', ouml: '\u00f6', uuml: '\u00fc', szlig: '\u00df', ntilde: '\u00f1', ccedil: '\u00e7',
-};
-
 /** Readable text from article HTML: no tags, no scripts or styles, entities decoded, spaces tidied. */
 export function plainText(html) {
   const s = String(html || '')
@@ -57,8 +47,7 @@ export function plainText(html) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(br|p|div|li|h[1-6]|tr|blockquote)\b[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '');
-  const named = s.replace(/&([a-z][a-z0-9]*);/gi, (m, n) => (Object.hasOwn(HTML_ENTITIES, n) ? HTML_ENTITIES[n] : m));
-  return decodeEntities(named).replace(/\s+/g, ' ').trim();
+  return decodeHtml(s).replace(/\s+/g, ' ').trim();
 }
 
 /** The folded text that is stored with each article and searched. */

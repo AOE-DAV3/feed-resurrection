@@ -135,19 +135,19 @@ test('search: accents, entities and curly quotes in the article match plain typi
   });
 });
 
-test('search: limit keeps the newest and reports the full total; read and starred state come along', async () => {
+test('search: limit keeps the newest and reports the full total; read and saved state come along', async () => {
   const dev = makeDevice(fakeSyncArea());
   await as(dev, async () => {
     await seed();
     const [first] = (await store.searchArticles('solar')).items;
     await store.setRead(first.id, true);
-    await store.setStar(first.id, true);
+    await store.setSaved(first.id, true);
     const r = await store.searchArticles('solar', { limit: 2 });
     assert.equal(r.items.length, 2);
     assert.equal(r.total, 4);
     assert.equal(r.items[0].title, 'Solar panels get cheaper');
     assert.equal(r.items[0].read, true);
-    assert.equal(r.items[0].starred, true);
+    assert.equal(r.items[0].saved, true);
   });
 });
 

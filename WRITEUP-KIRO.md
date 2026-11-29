@@ -4,11 +4,11 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 
 ## What was built
 
-**The extension** (Manifest V3, `extension/`, about 3,300 lines of JavaScript, no dependencies):
+**The extension** (Manifest V3, `extension/`, about 4,200 lines of JavaScript, no dependencies):
 
 - A reader page, a popup and a settings page.
 - It fetches RSS, Atom and RSS 1.0 feeds directly from each site. There is no server, proxy or account.
-- Articles are saved in IndexedDB, so they can be read and searched offline. You can mark them read or unread, star them, and file feeds into folders.
+- Articles are saved in IndexedDB, so they can be read and searched offline. You can mark them read or unread and save them for later.
 - **Instant Feed Health.** It asks what the feed is (News, Blog, Podcast or Newsletter) and scores it on three things: whether it's alive, whether it's spammy, and whether you can keep up. The lines are the ones in the brief. It also shows the score for all four kinds and gives plain-words advice.
 - **Private sync** through `chrome.storage.sync`. Everything is compressed, then AES-256-GCM encrypted on the device, and only then written. The key is made on install and kept in `chrome.storage.local`. It moves to a new computer once, by scanning a QR code or typing the same code.
 - Read and unread marks are stored as 8-character hashes with a timestamp. If sync fills up, the oldest marks are dropped first, never the feed list, and the user is told.
@@ -20,6 +20,11 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 - **Dark mode** (round 3): light, dark, or match the system, chosen in the reader, popup or settings, and applied before the page draws.
 - **Keyboard and screen-reader support** (round 3): the article list is one Tab stop navigated with the arrow keys, Enter opens an article and Esc returns, focus is never dropped, there are skip links, and single-key shortcuts can be switched off.
 - **Fast with a large library** (round 3): lists, counts and scores read small per-article rows kept in memory, and article HTML is read only when an article is opened.
+- **Saved for later** (round 4): a save action, a Saved view (most recently saved first), offline reading, and per-article encrypted sync. This replaces the round 1 star, which did the same job but synced as a whole list and could lose a save. A computer that hasn't downloaded a saved article still lists it with its title and link.
+- **Folders** (round 4): create, rename and delete; move feeds; each folder's unread count; show one folder or all; collapse; an Unfiled group.
+- **Read full article** (round 4): fetches the article's page directly from the site, keeps only the article, and shows it sanitised. When it can't, it says why and keeps the excerpt. The text is kept for offline reading and search.
+- **Starter feeds** (round 4): 24 public feeds in six topics (News, Technology, Science, Design, Ideas & essays, Podcasts), each added with one click. Every address was checked from GitHub's network before listing.
+- **Reading time** (round 4) in the list and the article view, and **Copy link / Share…** (round 4).
 
 **The demo page** (`demo/`, a static page on GitHub Pages):
 
@@ -36,6 +41,7 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 2. **Then tasks, testing as it went.** The pure logic came first (XML and feed parsing, dates, scoring), each piece with tests. Sync and crypto followed, with a test that fails if any plain text reaches the sync store. Then storage, the user interface, and the demo.
 3. **Rounds 2 and 3 ran one feature at a time.** At the user's instruction, each feature was built, then the full suite was run from scratch, and every failure was fixed before the next feature started.
 4. **Measure, then fix.** In round 3 the dark-mode, accessibility and performance work each started with an audit or measurement in real Chromium, and the fixes were checked by running the same audit again.
+5. **Use the network that exists.** The sandbox can't reach the internet, so in round 4 the starter feeds and the full-text extractor were checked on GitHub Actions. A branch (`verify-directory`) ran only the check, never the site deploy. Kiro read each run's log, fixed what real pages showed, and pushed again: eight runs in all.
 
 The code was written in the session from the brief. The QR encoder was written from the QR Code standard's description and checked against the worked example in that standard.
 
@@ -49,8 +55,9 @@ The code was written in the session from the brief. The QR encoder was written f
   | Round 1 (first build) | 16.89 |
   | Round 2 | 25.76 |
   | Round 3 | 54.57 (elapsed time 39m 23s) |
-  | **Total** | **97.22** |
-- **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2). Round 3 is pushed as a further commit.
+  | Round 4 | *to be added from the Kiro interface* |
+  | **Total, rounds 1 to 3** | **97.22** |
+- **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit.
 - **GitHub:** creating the repository through the API failed with HTTP 403, because the connection could read but not create. The user created `AOE-DAV3/feed-resurrection`, and `git push` then worked.
 
 ### Test runs and results
@@ -73,10 +80,17 @@ The code was written in the session from the brief. The QR encoder was written f
 | Round 3, 4 dark mode (first run) | 142 tests: 141 passed, 1 failed; after fixes: 142 passed, 0 failed |
 | Round 3, 5 accessibility (first run) | 142 tests: 141 passed, 1 failed; after fixes: 150 passed, 0 failed |
 | Round 3, 6 performance (first run) | 150 tests: 145 passed, 1 failed, 4 cancelled; after fixes: 158 passed, 0 failed |
+| Round 4, start (baseline) | 159 passed, 0 failed |
+| Round 4, 1 saved articles | after replacing stars: 159 tests, 151 passed, 8 failed (tests naming Star), then 159 passed; with the new tests: 168 tests, 167 passed, 1 failed; after the fix: 168 passed |
+| Round 4, 2 folders | 176 tests: 175 passed, 1 failed (a wrong test); after fixes: 177 passed, 0 failed |
+| Round 4, 3 full-text fetch | 189 tests: 188 passed, 1 failed (sample page too small); 189 passed; with fixes from real pages: 193 passed, 0 failed |
+| Round 4, 4 starter feeds | 193 tests: 192 passed, 1 failed (old welcome text); 199 passed; with the append() guard: 200 passed, 0 failed |
+| Round 4, 5 reading time | 207 tests: 205 passed, 2 failed (miscounted expectations); 207 passed, 0 failed |
+| Round 4, 6 share | 211 passed, 0 failed |
 
 The 1a and 1b rows interleave. The unread-sync change and the QR encoder were both written before the one-feature-at-a-time rule arrived. From that point the rule was applied: 1a was finished and green, then 1b's two-device tests were run, and so on. The 4 hung tests were caused by the test double, not the extension (see below).
 
-The final suite has 158 tests in 18 files. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files to the round 2 set. `npm run lint` reports no errors.
+The final suite has 211 tests in 24 files. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files; round 4 added saved articles, folders, full text, the directory, reading time and sharing. `npm run lint` reports no errors.
 
 Several of the round 3 first-run failures were the tests' own mistakes (a wrong expected value, a test that reopened a database at an older version) and were corrected in the test. The real defects they found are listed below.
 
@@ -105,6 +119,16 @@ Round 3 found these:
 - **Accessibility:** the article list had 36 Tab stops; focus rings were cut off inside the scrolling list; `j`, `m` and the article buttons dropped focus to the page body; the article view was a live region that would read every article aloud; a failed feed was shown by colour alone; one settings file field had no label; and single-key shortcuts couldn't be turned off.
 - **Performance:** every list, count, key press and search read all saved articles with their HTML. Each feed also kept only its newest 300 articles, so a 600-item feed silently lost half its items, and lists stopped at 500 rows with no way to see older ones.
 
+Round 4 found these:
+
+- **Saves made in the same minute came back in an arbitrary order.** Sync records time in minutes; each save now also carries its exact time.
+- **Stars could lose a save** when two computers changed them before syncing, because the whole list followed whichever copy was newer. Saves merge one article at a time. The two-computer test checks this.
+- **Keyboard focus fell to the page** after creating, renaming or deleting a folder, after showing or hiding a folder, and after a failed full-text fetch.
+- **Full-text messages and output:** a refused page was described as a "feed"; the headline appeared twice when the page's title added the site name.
+- **On real pages** (from GitHub's network): kottke.org's short posts came out as a membership notice; BBC text began with hidden "Image source," labels; DW began with a bare short link; The Verge began with the author's biography. All four were fixed with general rules, not site-specific ones. One Verge page still starts with a biography.
+- **The starter-feeds panel showed no feeds.** An array of sections was passed straight to the DOM's `append()`, which turns it into text. The browser check found it; a test now guards against it.
+- **A row's reading time didn't update** after fetching the full article.
+
 The user found two problems on the live site after round 1: the root URL returned 404, and a broken video player showed when the file was missing. Both were fixed in `bc41fb3`.
 
 ## What was verified, and how
@@ -116,6 +140,10 @@ The user found two problems on the live site after round 1: the root URL returne
 - **The live demo.** The user reported that the Pages site works with real BBC, Verge and Wait But Why snapshots, which the deploy workflow captures.
 - **Dark mode contrast (round 3).** A script measured every visible piece of text, every placeholder and every input border against the colour actually behind it, on 10 screens in each theme. That's about 1,780 colour pairs per run. After the fixes there were no failures in either theme. As a check that the audit works, it caught the old white-on-orange button when that was put back.
 - **Accessibility (round 3).** In Chromium with real key presses, every control on the reader, popup, settings and dashboard was found to have a name, and every Tab stop showed a visible focus ring in both themes. The keyboard paths were driven and checked: arrows, Home, End, Enter, Esc, `j`, `m`, `s`, `?`, the skip links, and shortcuts switched off. The accessibility tree was read directly to confirm that list rows off screen still have their full names. This is not the same as testing with an actual screen reader such as NVDA or VoiceOver, which wasn't available.
+
+- **Starter feeds (round 4).** `scripts/check-directory.mjs` ran eight times on GitHub Actions (last run: https://github.com/AOE-DAV3/feed-resurrection/actions/runs/46284778358). For each candidate it fetched the feed, parsed it, matched the title to the publisher and scored its health. 24 of 29 candidates passed every run and are listed. Five were left out: The Guardian (HTTP 403 from GitHub), Hacker News (HTTP 419), Nature (once returned a page that wasn't a feed), A List Apart (last post 152 days ago) and Wait But Why (last post 368 days ago, which the reader itself scores as dead for a blog). A weekly workflow re-checks the published list. "Verified" means it worked from GitHub's network on 29 November 2026; a site can still block a particular home connection, or change its feed later.
+- **Full text on real pages (round 4).** The same runs tried "Read full article" on two real articles from each feed. In the final run, 43 of 50 pages worked; 20 of those already had the whole article in the feed, and the reader says so. The 7 failures were six pages that refused GitHub's servers (HTTP 403 from Codrops, Daring Fireball and The Daily, two pages each) and one 99% Invisible item whose link goes to a page with no article. Each gets a plain-words message. Earlier runs also saw Phys.org refuse and one 99% Invisible page time out. These sites may well work from a home browser, but that wasn't tested.
+- **Round 4 features in Chromium.** Saving and the Saved view, folders, full text (success, a 403, a PDF and a paywall), the starter feeds, reading time and sharing were each used in Chromium with the `chrome.*` stand-in, in both themes, with the contrast and name audits passing. Copying used the browser's real clipboard. The share sheet was simulated, because Chromium on Linux has none. The round 3 performance routine on 15,000 articles gave the same numbers after round 4 (`j` 3–4 ms, mark read 17 ms, opening a feed 24 ms, first search 202 ms, no freezes).
 
 ### Performance (round 3)
 
@@ -139,7 +167,10 @@ Updating from the old storage layout is a one-time migration. It took 2.3 s for 
 ## What is still open
 
 - **The demo video.** `demo/demo-video.mp4` hasn't been made. The page shows the written fallback until it is added.
+- **Round 4 credits.** The figure for this round has to be read from the Kiro interface and added above.
 - **A screen-reader pass.** Keyboard use and the accessibility tree were checked, but no real screen reader (NVDA, JAWS or VoiceOver) was used.
+- **Full text and starter feeds from a home connection.** Both were checked from GitHub's servers, which some sites block. They haven't been tried from an ordinary browser on a home connection.
+- **The `verify-directory` branch** is still on GitHub. It holds only the check runs and can be deleted.
 - **A real-browser extension test.** The extension hasn't been loaded unpacked in a real Chrome or Edge. These parts depend on being a real extension and have only been checked against test doubles:
   - the service worker and hourly alarm,
   - cross-site fetching through `host_permissions`,

@@ -98,11 +98,11 @@ test('rapid read then unread on one device within the same minute still ends unr
   assert.ok(Object.values(await as(B, readState)).every((r) => !r));
 });
 
-test('stars, folders and feed removal travel too', async () => {
+test('saves, folders and feed removal travel too', async () => {
   const { A, B } = await pairedDevices();
-  await as(A, async () => { const [a] = await store.listArticles(); await store.setStar(a.id, true); await store.updateFeed(FEED, { folder: 'Later' }); await syncer.pushNow(); });
+  await as(A, async () => { const [a] = await store.listArticles(); await store.setSaved(a.id, true); await store.updateFeed(FEED, { folder: 'Later' }); await syncer.pushNow(); });
   await as(B, () => syncer.pull());
-  assert.equal((await as(B, () => store.listArticles({ starred: true }))).length, 1);
+  assert.equal((await as(B, () => store.listSaved())).length, 1);
   assert.equal((await as(B, () => store.listFeeds()))[0].folder, 'Later');
   await as(A, async () => { await store.removeFeed(FEED); await syncer.pushNow(); });
   await as(B, () => syncer.pull());

@@ -99,11 +99,11 @@ test('rewriting with a smaller state removes stale chunks', async () => {
 });
 
 test('merge: structure from the newer copy; read/unread marks per article, latest wins', () => {
-  const a = { feeds: [{ url: 'a' }], folders: [], marks: [['x', 1, 10], ['y', 1, 20]], starred: ['s1'], updated: 5 };
-  const b = { feeds: [{ url: 'b' }], folders: ['f'], marks: [['y', 0, 30], ['z', 1, 15]], starred: [], updated: 9 };
+  const a = { feeds: [{ url: 'a' }], folders: [], marks: [['x', 1, 10], ['y', 1, 20]], saves: [['s1', 1, 40]], updated: 5 };
+  const b = { feeds: [{ url: 'b' }], folders: ['f'], marks: [['y', 0, 30], ['z', 1, 15]], saves: [['s1', 0, 30]], updated: 9 };
   const m = merge(a, b);
   assert.deepEqual(m.feeds, [{ url: 'b' }]);
-  assert.deepEqual(m.starred, []);
+  assert.deepEqual(m.saves, [['s1', 1, 40]], 'the save made later wins even though the other copy is newer overall');
   assert.deepEqual(m.marks, [['x', 1, 10], ['z', 1, 15], ['y', 0, 30]]); // y was un-read later, so unread wins
   assert.equal(m.updated, 9);
 });

@@ -48,7 +48,7 @@ export function join(local, remote) {
     feeds: [...feeds.values()],
     folders: [...new Set([...remote.folders, ...local.folders])],
     marks: mergeMarks(remote.marks, local.marks),
-    starred: [...new Set([...remote.starred, ...local.starred])],
+    saves: mergeMarks(remote.saves || [], local.saves || []),
     updated: Math.max(Date.now(), local.updated + 1, remote.updated + 1), // the joined list is now the newest
   };
 }
@@ -69,7 +69,7 @@ async function setStatus(result) {
 }
 
 async function fingerprint(state) {
-  return shortHash(JSON.stringify([state.feeds.map((f) => [f.url, f.kind, f.folder]), state.folders, state.starred, [...state.marks].sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
+  return shortHash(JSON.stringify([state.feeds.map((f) => [f.url, f.kind, f.folder]), state.folders, [...(state.saves || [])].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => [x[0], x[1], x[2]]), [...state.marks].sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
 }
 
 async function push(state) {
