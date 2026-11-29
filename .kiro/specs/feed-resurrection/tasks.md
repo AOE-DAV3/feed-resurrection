@@ -36,7 +36,7 @@
 - [x] 4. Starter directory, 24 feeds verified on 8 runs — test/directory.test.js (200 green)
 - [x] 5. Reading time — test/readtime.test.js (207 green)
 - [x] 6. Copy link / share — test/share.test.js (211 green)
-- [x] 7. Write-up (round 4 credits figure from the user)
+- [x] 7. Write-up credits: 16.89, 25.76, 54.57, 61.52
 - [x] 8. Final acceptance check, commit, push, Pages deploy
 
 ## Open
@@ -44,4 +44,3 @@
 - [ ] demo/demo-video.mp4
 - [ ] Load the extension unpacked in real Chrome/Edge; sync two signed-in profiles; scan the pairing QR with a real camera
 - [ ] Screen-reader pass with NVDA, JAWS or VoiceOver
-- [ ] Round 4 credits figure in WRITEUP-KIRO.md

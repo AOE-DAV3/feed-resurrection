@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: '23 6 * * 1'
   workflow_dispatch:
-  push:
-    branches: [verify-directory]
 
 permissions:
   contents: read
@@ -20,9 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check candidate feeds (branch only)
-        if: github.ref == 'refs/heads/verify-directory'
-        run: node scripts/check-directory.mjs --candidates
       - name: Check the published directory
-        if: github.ref != 'refs/heads/verify-directory'
         run: node scripts/check-directory.mjs

@@ -41,7 +41,7 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 2. **Then tasks, testing as it went.** The pure logic came first (XML and feed parsing, dates, scoring), each piece with tests. Sync and crypto followed, with a test that fails if any plain text reaches the sync store. Then storage, the user interface, and the demo.
 3. **Rounds 2 and 3 ran one feature at a time.** At the user's instruction, each feature was built, then the full suite was run from scratch, and every failure was fixed before the next feature started.
 4. **Measure, then fix.** In round 3 the dark-mode, accessibility and performance work each started with an audit or measurement in real Chromium, and the fixes were checked by running the same audit again.
-5. **Use the network that exists.** The sandbox can't reach the internet, so in round 4 the starter feeds and the full-text extractor were checked on GitHub Actions. A branch (`verify-directory`) ran only the check, never the site deploy. Kiro read each run's log, fixed what real pages showed, and pushed again: eight runs in all.
+5. **Use the network that exists.** The sandbox can't reach the internet, so in round 4 the starter feeds and the full-text extractor were checked on GitHub Actions. A branch (`verify-directory`, deleted afterwards) ran only the check, never the site deploy. Kiro read each run's log, fixed what real pages showed, and pushed again: eight runs in all.
 
 The code was written in the session from the brief. The QR encoder was written from the QR Code standard's description and checked against the worked example in that standard.
 
@@ -55,8 +55,8 @@ The code was written in the session from the brief. The QR encoder was written f
   | Round 1 (first build) | 16.89 |
   | Round 2 | 25.76 |
   | Round 3 | 54.57 (elapsed time 39m 23s) |
-  | Round 4 | *to be added from the Kiro interface* |
-  | **Total, rounds 1 to 3** | **97.22** |
+  | Round 4 | 61.52 (elapsed time 37m 7s) |
+  | **Total** | **158.74** |
 - **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit.
 - **GitHub:** creating the repository through the API failed with HTTP 403, because the connection could read but not create. The user created `AOE-DAV3/feed-resurrection`, and `git push` then worked.
 
@@ -167,10 +167,8 @@ Updating from the old storage layout is a one-time migration. It took 2.3 s for 
 ## What is still open
 
 - **The demo video.** `demo/demo-video.mp4` hasn't been made. The page shows the written fallback until it is added.
-- **Round 4 credits.** The figure for this round has to be read from the Kiro interface and added above.
 - **A screen-reader pass.** Keyboard use and the accessibility tree were checked, but no real screen reader (NVDA, JAWS or VoiceOver) was used.
 - **Full text and starter feeds from a home connection.** Both were checked from GitHub's servers, which some sites block. They haven't been tried from an ordinary browser on a home connection.
-- **The `verify-directory` branch** is still on GitHub. It holds only the check runs and can be deleted.
 - **A real-browser extension test.** The extension hasn't been loaded unpacked in a real Chrome or Edge. These parts depend on being a real extension and have only been checked against test doubles:
   - the service worker and hourly alarm,
   - cross-site fetching through `host_permissions`,
