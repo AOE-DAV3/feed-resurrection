@@ -70,6 +70,19 @@ test('demo: the zip unpacks to one folder with manifest.json directly inside', a
   assert.ok(names.length > 20);
   assert.ok(names.every((n) => n.startsWith('feed-resurrection/')), 'files outside the top folder would scatter when unzipped');
   assert.ok(names.includes('feed-resurrection/manifest.json'));
+  // self-contained: the shared core/ is packed in place of the extension/lib shims
+  const { inflateRawSync } = await import('node:zlib');
+  const fileText = (name) => {
+    for (let i = 0; i + 30 < buf.length; i++) {
+      if (buf.readUInt32LE(i) !== 0x04034b50) continue;
+      const n = buf.readUInt16LE(i + 26), extra = buf.readUInt16LE(i + 28), size = buf.readUInt32LE(i + 18);
+      if (buf.toString('utf8', i + 30, i + 30 + n) === name) return inflateRawSync(buf.subarray(i + 30 + n + extra, i + 30 + n + extra + size)).toString('utf8');
+    }
+    return null;
+  };
+  const core = await readFile(new URL('../core/feed.js', import.meta.url), 'utf8');
+  assert.equal(fileText('feed-resurrection/lib/feed.js'), core, 'lib/feed.js in the zip must be the real core module, not a shim');
+  for (const n of names.filter((x) => x.endsWith('.js'))) assert.ok(!fileText(n).includes('../../core/'), `${n} points outside the extension`);
 });
 
 test('demo: placeholder samples never claim to be a real headline', async () => {

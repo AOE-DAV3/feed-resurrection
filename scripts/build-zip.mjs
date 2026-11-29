@@ -8,6 +8,7 @@ import { deflateRawSync, crc32 } from 'node:zlib';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'extension');
+const CORE = join(ROOT, 'core');
 const OUT = join(ROOT, 'demo', 'feed-resurrection-extension.zip');
 
 async function walk(dir) {
@@ -29,9 +30,23 @@ const central = [];
 let offset = 0;
 const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1; // fixed stamp keeps builds reproducible
 
+// The repo keeps the shared modules in core/ and leaves one-line shims in extension/lib/
+// (export * from '../../core/x.js'). A browser can't load files from outside an extension's own
+// folder, so the zip carries the real core code in place of each shim, and imports that point
+// at ../../core/ are pointed at the sibling file instead. The installed extension is self-contained.
+const SHIM = /^export \* from '\.\.\/\.\.\/core\/([a-z-]+\.js)';\s*$/;
+async function packaged(file) {
+  const data = await readFile(file);
+  if (!file.endsWith('.js')) return data;
+  const text = data.toString('utf8');
+  const shim = SHIM.exec(text);
+  if (shim) return readFile(join(CORE, shim[1]));
+  return text.includes("'../../core/") ? Buffer.from(text.replace(/'\.\.\/\.\.\/core\//g, "'./")) : data;
+}
+
 for (const file of files) {
   const name = Buffer.from('feed-resurrection/' + relative(SRC, file).split(sep).join('/'));
-  const data = await readFile(file);
+  const data = await packaged(file);
   const comp = deflateRawSync(data);
   const crc = crc32(data);
   const local = Buffer.concat([u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(DOS_TIME), u16(DOS_DATE), u32(crc), u32(comp.length), u32(data.length), u16(name.length), u16(0), name, comp]);

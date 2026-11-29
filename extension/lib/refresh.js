@@ -1,4 +1,4 @@
-import { fetchFeed } from './fetcher.js';
+import { fetchFeed } from '../../core/fetcher.js';
 import { listFeeds, updateFeed, saveArticles, latestDate } from './store.js';
 import { detectRevival } from './revival.js';
 import { scoreAndRecord } from './healthlog.js';

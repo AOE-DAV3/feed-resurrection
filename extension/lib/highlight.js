@@ -1,5 +1,5 @@
 // Show search matches with <mark>. Text is only ever added as text nodes, never parsed as HTML.
-import { segments } from './search.js';
+import { segments } from '../../core/search.js';
 
 /** Text with its matching parts wrapped in <mark>, as a DocumentFragment. */
 export function markText(text, terms) {

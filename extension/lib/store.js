@@ -8,12 +8,12 @@
 //   texts     the folded search text per article. Read only when searching, then kept in memory.
 //   meta      folders, read marks, saves; plus a generation number that goes up whenever articles are
 //             added or removed, so every page (and the background worker) knows when its copy is stale.
-import { shortHash } from './crypto.js';
-import { emptyState, nowMinutes, mergeMarks } from './sync.js';
-import { searchText, queryTerms, matchesAll, plainText, SEARCH_VERSION } from './search.js';
-import { readingMinutes } from './readtime.js';
-import { countTrackingPixels } from './health.js';
-import { checkFolderName, cleanFolderName } from './folders.js';
+import { shortHash } from '../../core/crypto.js';
+import { emptyState, nowMinutes, mergeMarks } from '../../core/sync.js';
+import { searchText, queryTerms, matchesAll, plainText, SEARCH_VERSION } from '../../core/search.js';
+import { readingMinutes } from '../../core/readtime.js';
+import { countTrackingPixels } from '../../core/health.js';
+import { checkFolderName, cleanFolderName } from '../../core/folders.js';
 
 const DB_NAME = 'feed-resurrection';
 const DB_VERSION = 2;

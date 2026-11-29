@@ -1,7 +1,7 @@
 // The health dashboard's logic: score every subscribed feed from its saved articles, keep a short
 // per-day score history so a feed going quiet shows its score dropping, and describe the change
 // in plain words. Pure functions; the page in dashboard/ draws the result.
-import { assessAll, DAY, KIND_LABELS } from './health.js';
+import { assessAll, DAY, KIND_LABELS } from '../../core/health.js';
 
 export const HISTORY_DAYS = 60;
 export const dayNumber = (ms) => Math.floor(ms / DAY);

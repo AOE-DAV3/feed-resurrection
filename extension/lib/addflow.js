@@ -1,8 +1,8 @@
 // The "paste a feed" form with Instant Feed Health. Used by the popup and the reader.
-import { el, clear } from './dom.js';
-import { fetchFeed } from './fetcher.js';
-import { assessAll, guessKind, KINDS, KIND_LABELS } from './health.js';
-import { renderHealth } from './healthview.js';
+import { el, clear } from '../../core/dom.js';
+import { fetchFeed } from '../../core/fetcher.js';
+import { assessAll, guessKind, KINDS, KIND_LABELS } from '../../core/health.js';
+import { renderHealth } from '../../core/healthview.js';
 import { addFeed, saveArticles, listFolders } from './store.js';
 import { pushNow } from './syncer.js';
 

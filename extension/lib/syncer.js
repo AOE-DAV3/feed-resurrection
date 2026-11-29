@@ -1,7 +1,7 @@
 // Glue between the local store, the device key and chrome.storage.sync.
 // The device key lives in chrome.storage.local ONLY. It is never written to the sync store.
-import { generateKeyBytes, bytesToB64, b64ToBytes, keyToPairingCode, pairingCodeToKey, shortHash } from './crypto.js';
-import { writeSync, readSync, merge, mergeMarks, SyncKeyError } from './sync.js';
+import { generateKeyBytes, bytesToB64, b64ToBytes, keyToPairingCode, pairingCodeToKey, shortHash } from '../../core/crypto.js';
+import { writeSync, readSync, merge, mergeMarks, SyncKeyError } from '../../core/sync.js';
 import { getSyncState, applySyncState } from './store.js';
 
 const L = () => chrome.storage.local;
