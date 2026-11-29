@@ -143,14 +143,29 @@ async function passphraseKey(passphrase, salt, iterations) {
   return new Uint8Array(bits);
 }
 
-export async function encryptWithPassphrase(passphrase, obj, iterations = PBKDF2_ITERATIONS) {
+export const BACKUP_FORMAT = 'feed-resurrection-backup';
+export const RESURRECT_FORMAT = 'feed-resurrection-resurrect';
+const FORMAT_NAMES = { [BACKUP_FORMAT]: 'a Feed Resurrection backup file', [RESURRECT_FORMAT]: 'a .resurrect file from Feed Resurrection' };
+
+// The 3rd argument is either the old iteration count (a number) or { iterations, format }.
+function encryptOptions(arg) {
+  if (typeof arg === 'number') return { iterations: arg, format: BACKUP_FORMAT };
+  return { iterations: arg?.iterations ?? PBKDF2_ITERATIONS, format: arg?.format ?? BACKUP_FORMAT };
+}
+
+/**
+ * Encrypt an object with a passphrase: PBKDF2-SHA256 -> AES-256-GCM over gzipped JSON.
+ * `format` names the kind of file (a backup, or a web-app .resurrect file), so one can't be opened as the other.
+ */
+export async function encryptWithPassphrase(passphrase, obj, options) {
   if (!passphrase) throw new Error('A passphrase is required');
+  const { iterations, format } = encryptOptions(options);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await passphraseKey(passphrase, salt, iterations);
   const packed = await gzip(enc.encode(JSON.stringify(obj)));
   const blob = await encryptBytes(key, packed);
   return {
-    format: 'feed-resurrection-backup',
+    format,
     version: 1,
     kdf: 'PBKDF2-SHA256',
     iterations,
@@ -159,11 +174,23 @@ export async function encryptWithPassphrase(passphrase, obj, iterations = PBKDF2
   };
 }
 
-export async function decryptWithPassphrase(passphrase, file) {
-  if (!file || file.format !== 'feed-resurrection-backup') throw new Error('This is not a Feed Resurrection backup file');
-  const key = await passphraseKey(passphrase, b64ToBytes(file.salt), file.iterations);
+const DAMAGED = "This file is damaged and can't be opened. Try downloading it again, or use a fresh export.";
+function decodeB64(v) {
+  if (typeof v !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v) || v.length % 4) return null;
+  try { return b64ToBytes(v); } catch { return null; }
+}
+
+// The 3rd argument is either the old format string or { format }.
+export async function decryptWithPassphrase(passphrase, file, options) {
+  const format = (typeof options === 'string' ? options : options?.format) ?? BACKUP_FORMAT;
+  if (!file || file.format !== format) throw new Error(`This is not ${FORMAT_NAMES[format] || 'a Feed Resurrection file'}`);
+  // check the file's structure before any passphrase work, so damage isn't reported as a wrong passphrase
+  const salt = decodeB64(file.salt);
+  const blob = decodeB64(file.data);
+  if (!Number.isInteger(file.iterations) || file.iterations < 1 || !salt || salt.length !== 16 || !blob || blob.length < 29) throw new Error(DAMAGED);
+  const key = await passphraseKey(passphrase, salt, file.iterations);
   try {
-    const packed = await decryptBytes(key, b64ToBytes(file.data));
+    const packed = await decryptBytes(key, blob);
     return JSON.parse(dec.decode(await gunzip(packed)));
   } catch {
     throw new Error('Wrong passphrase, or the backup file is damaged');
