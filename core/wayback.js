@@ -43,6 +43,8 @@ export function deathLine(f) {
 }
 
 const WHAT = { news: 'a news feed', blog: 'a blog', podcast: 'a podcast', newsletter: 'a newsletter' };
+/** The at-capture verdict is labelled as the then-score ("Healthy then"), so it isn't taken for today's. */
+const THEN = { healthy: 'Healthy', mixed: 'Mixed', poor: 'Poor' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function newestThen(days) {
@@ -82,7 +84,7 @@ export function autopsy(f, { now = Date.now() } = {}) {
   const atCapture = assessAll(f.parsed, f.fetchedAt).byKind[kind];
   const today = assessAll(f.parsed, now).byKind[kind];
   const old = Math.floor((f.fetchedAt - last) / DAY);
-  lines.push({ key: 'health', text: `Health score on the day the archive copy was made (${longDate(f.fetchedAt)}): ${atCapture.score}/100, ${atCapture.verdict}. ${newestThen(old)}` });
+  lines.push({ key: 'health', text: `Health score on the day the archive copy was made (${longDate(f.fetchedAt)}): ${atCapture.score}/100, ${THEN[atCapture.verdict]} then. ${newestThen(old)}` });
   lines.push({ key: 'health-today', text: `The same copy judged today: ${today.score}/100, ${today.verdict}.` });
   return { lines, atCapture, today };
 }

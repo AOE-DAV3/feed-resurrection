@@ -51,7 +51,9 @@ test('autopsy: no cause of death is invented, and health is judged as of the arc
     const capture = assessAll(f.parsed, f.fetchedAt).byKind.blog;
     assert.equal(a.atCapture.score, capture.score, f.id);
     assert.ok(fact(f, 'health').startsWith(`Health score on the day the archive copy was made (`), f.id);
-    assert.ok(fact(f, 'health').includes(`${capture.score}/100, ${capture.verdict}`), f.id);
+    const then = { healthy: 'Healthy', mixed: 'Mixed', poor: 'Poor' }[capture.verdict];
+    assert.ok(fact(f, 'health').includes(`${capture.score}/100, ${then} then.`), `${f.id}: ${fact(f, 'health')}`);
+    assert.equal(fact(f, 'health-today'), `The same copy judged today: ${a.today.score}/100, ${a.today.verdict}.`, 'the today line is unchanged');
     assert.equal(a.today.verdict, 'poor', `${f.id}: judged today, a dead feed scores poor`);
   }
   assert.equal(autopsy(feed('allthingsd')).atCapture.verdict, 'poor', 'archived years after its last post, it scored poor on the day');
@@ -73,4 +75,11 @@ test('graveyard: the web app shows each feed\'s autopsy report', async () => {
   }
   const hairpin = graves.find((li) => li.textContent.startsWith('The Hairpin')).textContent;
   assert.ok(hairpin.includes('last captured in May 2017') && hairpin.includes('said goodbye on 31 January 2018'));
+});
+
+test('autopsy: the at-capture score is labelled as the then-score, so it is not taken for today\'s', () => {
+  assert.equal(fact(feed('toast'), 'health'), 'Health score on the day the archive copy was made (5 July 2016): 85/100, Healthy then. Its newest post was 3 days old then.');
+  assert.match(fact(feed('hairpin'), 'health'), /: 100\/100, Healthy then\. /);
+  assert.match(fact(feed('allthingsd'), 'health'), /: 25\/100, Poor then\. /);
+  assert.equal(fact(feed('toast'), 'health-today'), 'The same copy judged today: 25/100, poor.');
 });
