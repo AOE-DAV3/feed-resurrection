@@ -29,7 +29,7 @@ export function loadVault(vault) {
     parsed.items = [...parsed.items].sort((a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity));
     const meta = { ...f };
     delete meta.xml;
-    return { ...meta, parsed };
+    return { ...meta, postCount: parsed.items.length, parsed }; // what was really parsed, not what the file declares
   });
   return { capturedAt: vault.capturedAt, source: vault.source, feeds };
 }

@@ -57,3 +57,23 @@ test('certificate and badge: every grave shows its certificate, and RESURRECTED 
   }
   assert.ok(byId('reader-filter').children.slice(2).every((o) => o.textContent.endsWith('(resurrected)')));
 });
+
+test('certificate: "Posts brought back" is the number of posts actually parsed, whatever the vault file declares', async () => {
+  const { loadVault: load } = await import('../../core/wayback.js');
+  const raw = JSON.parse(await readFile(new URL('../../app/data/vault.json', import.meta.url), 'utf8'));
+  // the file says 10 for each; make it lie in both directions
+  const atd = raw.feeds.find((f) => f.id === 'allthingsd');
+  const toast = raw.feeds.find((f) => f.id === 'toast');
+  atd.postCount = 99;
+  const items = toast.xml.split('<item>');
+  toast.xml = [items[0], ...items.slice(1, 4)].join('<item>').replace(/(<\/item>)(?![\s\S]*<\/item>)[\s\S]*$/, '$1</channel></rss>');
+  const v = load(raw);
+  const f = (id) => v.feeds.find((x) => x.id === id);
+  assert.equal(f('allthingsd').postCount, 10);
+  assert.equal(f('toast').parsed.items.length, 3);
+  assert.equal(f('toast').postCount, 3);
+  for (const x of v.feeds) {
+    assert.equal(x.postCount, x.parsed.items.length, x.id);
+    assert.deepEqual(certificate(x).rows.at(-1), ['Posts brought back', String(x.parsed.items.length)], x.id);
+  }
+});
