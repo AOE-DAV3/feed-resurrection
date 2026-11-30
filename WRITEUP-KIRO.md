@@ -67,8 +67,9 @@ The code was written in the session from the brief. The QR encoder was written f
   | Round 6 (Wayback necromancy, Layer 2) | 17.48 |
   | Round 7 (Ghost Radio, Layer 3) | 8.03 |
   | Round 8 (extension bug fixes) | 8.62 |
-  | Total | 213.82 |
-- Commits: `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit. Rounds 5–8 pushed the web shell, the necromancy engine, Ghost Radio and the two extension fixes; the current head is `427ebe3`.
+  | Round 9 (Layer 2 fixes) | 7.28 |
+  | Total | 221.10 |
+- Commits: `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit. Rounds 5–8 pushed the web shell, the necromancy engine, Ghost Radio and the two extension fixes; round 9 fixed seven issues from an independent review of Layer 2; the current head is `9b1dba9`.
 - GitHub: creating the repository through the API failed with HTTP 403, because the connection could read but not create. The user created `AOE-DAV3/feed-resurrection`, and `git push` then worked.
 
 ### Test runs and results
@@ -102,10 +103,11 @@ The code was written in the session from the brief. The QR encoder was written f
 | Round 6 (Wayback necromancy) | 266 passed, 0 failed (216 extension + 50 web) |
 | Round 7 (Ghost Radio) | 281 passed, 0 failed (216 extension + 65 web) |
 | Round 8 (extension fixes) | 287 passed, 0 failed (222 extension + 65 web) |
+| Round 9 (Layer 2 fixes) | 294 passed, 0 failed (224 extension + 70 web) |
 
 The 1a and 1b rows interleave. The unread-sync change and the QR encoder were both written before the one-feature-at-a-time rule arrived. From that point the rule was applied: 1a was finished and green, then 1b's two-device tests were run, and so on. The 4 hung tests were caused by the test double, not the extension (see below).
 
-The final suite has 287 tests: 222 in the extension and 65 in the web app. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files; round 4 added saved articles, folders, full text, the directory, reading time and sharing; rounds 5–8 added the web shell, the Wayback necromancy engine, Ghost Radio and the extension bug fixes. `npm run lint` reports no errors.
+The final suite has 294 tests: 224 in the extension and 70 in the web app. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files; round 4 added saved articles, folders, full text, the directory, reading time and sharing; rounds 5–8 added the web shell, the Wayback necromancy engine, Ghost Radio and the extension bug fixes; round 9 fixed seven issues from an independent review of Layer 2. `npm run lint` reports no errors.
 
 Several of the round 3 first-run failures were the tests' own mistakes (a wrong expected value, a test that reopened a database at an older version) and were corrected in the test. The real defects they found are listed below.
 
