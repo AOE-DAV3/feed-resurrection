@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { parseHtml } from '../../core/html.js';
 
 // A minimal DOM, enough to boot the real app/app.js in Node and drive its handlers.
@@ -109,10 +110,27 @@ export function installDom() {
 
 let n = 0;
 /** Boot a fresh copy of the real app (a new module instance each time). */
-export async function bootApp() {
+export async function bootApp({ vault = 'file' } = {}) {
   const dom = installDom();
-  const app = await import(`../../app/app.js?boot=${++n}`);
-  return { ...dom, app };
+  // The app fetches its bundled vault at start. Node's fetch can't read files, so serve it here, only
+  // while the app boots; any other request goes to whatever fetch the test installed.
+  const prev = globalThis.fetch;
+  const isVault = (u) => String(u).endsWith('/app/data/vault.json');
+  globalThis.fetch = async (u, o) => {
+    if (!isVault(u)) return prev(u, o);
+    if (vault === 'missing') return { ok: false, status: 404, json: async () => { throw new Error('404'); } };
+    if (vault === 'offline') throw new TypeError('Failed to fetch');
+    if (vault === 'corrupt') return { ok: true, status: 200, json: async () => JSON.parse('{"feeds": [') };
+    const text = await readFile(new URL(u), 'utf8');
+    return { ok: true, status: 200, json: async () => JSON.parse(text) };
+  };
+  try {
+    const app = await import(`../../app/app.js?boot=${++n}`);
+    await app.graveyardReady;
+    return { ...dom, app };
+  } finally {
+    globalThis.fetch = prev;
+  }
 }
 
 /** Text of each rendered row in a list. */

@@ -1,7 +1,6 @@
 // Feed Resurrection on the web: a static page, no server, no account. Wiring only: the logic is the
 // shared core/ (parsing, health, fetching, crypto, sanitising, extraction) plus state.js and broadsheet.js.
 import { SNAPSHOTS } from './data/snapshots.js';
-import VAULT from './data/vault.json' with { type: 'json' };
 import { parseFeed } from '../core/feed.js';
 import { assessAll, guessKind, KINDS, KIND_LABELS } from '../core/health.js';
 import { renderHealth } from '../core/healthview.js';
@@ -431,7 +430,19 @@ async function onImport() {
 // archive for anything: web.archive.org doesn't let other web pages read it.
 
 /** The bundled vault, read once; null if the file couldn't be used (the rest of the page still works). */
-export const graveyard = (() => { try { return loadVault(VAULT); } catch { return null; } })();
+export let graveyard = null;
+/** The vault file, bundled next to this page. Fetched at run time (works in any browser); if it can't be read, only the graveyard says so. */
+export const VAULT_URL = new URL('./data/vault.json', import.meta.url).href;
+async function loadGraveyard(fetchImpl = globalThis.fetch) {
+  try {
+    const res = await fetchImpl(VAULT_URL);
+    if (!res.ok) throw new Error(`vault: ${res.status}`);
+    graveyard = loadVault(await res.json());
+  } catch {
+    graveyard = null;
+  }
+  return graveyard;
+}
 /** Dead feeds opened in the reader. */
 export const raised = [];
 const WAYBACK_ID = 'wayback:';
@@ -459,9 +470,11 @@ export function openDeadFeed(vaultId) {
   return e;
 }
 
+let graveyardLoading = true;
 function renderGraveyard() {
   const note = $('graveyard-note');
   const list = clear($('graveyard-list'));
+  if (graveyardLoading) { note.textContent = 'Loading the saved copies of dead feeds…'; return; }
   if (!graveyard) { note.textContent = "The saved copies of dead feeds couldn't be loaded, so the graveyard is empty this time."; return; }
   note.textContent = `Blogs that stopped publishing, readable again. Their feeds were saved from the Wayback Machine (web.archive.org) and are bundled with this page: this collection was put together on ${longDate(graveyard.capturedAt)}. Nothing here is fetched from the archive while you read.`;
   const byDeath = [...graveyard.feeds].sort((a, b) => a.deathYear - b.deathYear || a.name.localeCompare(b.name));
@@ -509,3 +522,5 @@ showResult(firstEntry);
 $('check-status').textContent = `${first.name}: scored from the saved copy captured ${day.format(first.fetchedAt)}. Paste another feed, or try a saved sample.`;
 if (SNAPSHOTS.synthetic) $('sample-note').hidden = false;
 renderGraveyard();
+/** Resolves once the graveyard has its vault (or its error message). */
+export const graveyardReady = loadGraveyard().finally(() => { graveyardLoading = false; renderGraveyard(); });

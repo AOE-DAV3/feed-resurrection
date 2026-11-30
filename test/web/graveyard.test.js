@@ -69,3 +69,32 @@ test('graveyard: the web app never asks the archive, and never says it does (cod
   assert.ok(names.length > 40);
   for (const n of names) assert.ok(!claims.test(n), `test name claims a live lookup: ${n}`);
 });
+
+test('graveyard: the app fetches its bundled vault at run time (no JSON import), and only the graveyard says so if it can\'t be read', async () => {
+  const js = await readFile(new URL('../../app/app.js', import.meta.url), 'utf8');
+  assert.ok(!/with\s*\{\s*type:\s*['"]json['"]\s*\}/.test(js), 'no JSON import: it only works on recent browsers');
+  assert.ok(!/^import[^\n]*vault\.json/m.test(js), 'the vault is not imported as a module');
+  assert.match(js, /new URL\('\.\/data\/vault\.json', import\.meta\.url\)/);
+
+  const asked = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => { asked.push(String(u)); throw new Error('no network in this test'); };
+  try {
+    const ok = await bootApp();
+    assert.match(ok.app.VAULT_URL, /\/app\/data\/vault\.json$/);
+    assert.equal(ok.app.graveyard.feeds.length, 5);
+    assert.equal(rows(ok.byId('graveyard-list')).length, 5);
+    assert.deepEqual(asked, [], 'the vault came from the page\'s own folder; nothing else was asked for');
+    for (const vault of ['missing', 'offline', 'corrupt']) {
+      const { byId, app } = await bootApp({ vault });
+      assert.equal(app.graveyard, null, vault);
+      assert.equal(byId('graveyard-note').textContent, "The saved copies of dead feeds couldn't be loaded, so the graveyard is empty this time.", vault);
+      assert.equal(byId('graveyard-list').children.length, 0, vault);
+      assert.equal(byId('reader-list').children.length, 20, `${vault}: the rest of the app still works`);
+      assert.match(byId('check-status').textContent, /^BBC News: scored from the saved copy/, vault);
+    }
+    assert.ok(!asked.some((u) => /archive\.org/.test(u)), 'the page never asks the archive');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
