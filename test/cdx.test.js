@@ -28,7 +28,7 @@ const copy = (ts, url) => `https://web.archive.org/web/${ts}id_/${url}`;
 const noCode = (m) => assert.ok(!/\b[45]\d\d\b|error|status/i.test(m), `no error code in "${m}"`);
 
 test('cdx: the query asks for 200 captures as JSON, and the newest capture comes first', () => {
-  assert.equal(cdx(ATD), 'https://web.archive.org/cdx/search/cdx?url=http%3A%2F%2Fallthingsd.com%2Ffeed%2F&output=json&fl=timestamp,original,statuscode&filter=statuscode:200');
+  assert.equal(cdx(ATD), 'https://web.archive.org/cdx/search/cdx?url=http%3A%2F%2Fallthingsd.com%2Ffeed%2F&output=json&fl=timestamp,original,statuscode&filter=statuscode:200&limit=-3');
   const rows = [HEAD, ['20140101000000', ATD, '200'], ['20210516093414', ATD, '200'], ['2021', ATD, '200'], ['20220101000000', ATD, '302'], 'junk'];
   assert.deepEqual(capturesFrom(rows), [{ timestamp: '20210516093414', original: ATD }, { timestamp: '20140101000000', original: ATD }]);
   assert.deepEqual(capturesFrom([]), []);
@@ -171,4 +171,26 @@ test('extension: the zip carries the one vault file, the reader has the graveyar
   assert.equal(fileText('feed-resurrection/data/vault.json'), vaultText, 'the zip carries the vault, unchanged');
   assert.equal(fileText('feed-resurrection/lib/wayback.js'), await read('core/wayback.js'));
   assert.equal(fileText('feed-resurrection/lib/cdx.js'), await read('extension/lib/cdx.js'));
+});
+
+test('cdx lookup (archive stubbed): a network error on one capture moves on to the next, up to all three', async () => {
+  const caps = ['20190101000000', '20200101000000', '20210516093414'];
+  const index = { [cdx(ATD)]: { body: JSON.stringify([HEAD, ...caps.map((t) => [t, ATD, '200'])]) } };
+  const down = new TypeError('Failed to fetch');
+  // newest two fail on the network, the oldest is the feed: it comes back
+  const a = archive({ ...index, [copy(caps[2], ATD)]: down, [copy(caps[1], ATD)]: down, [copy(caps[0], ATD)]: { body: atdXml } });
+  const r = await lookupArchive(ATD, a);
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.timestamp, caps[0]);
+  assert.deepEqual(a.asked.slice(1), [copy(caps[2], ATD), copy(caps[1], ATD), copy(caps[0], ATD)], 'all three were tried, newest first');
+  assert.equal(r.feed.items[0].title, 'You Say Goodbye and We Say Hello');
+  // every try failed on the network: unreachable
+  const b = await lookupArchive(ATD, archive({ ...index, ...Object.fromEntries(caps.map((t) => [copy(t, ATD), down])) }));
+  assert.equal(b.reason, 'unreachable');
+  assert.ok(b.message.startsWith(UNREACHABLE));
+  // a mix of network errors and unreadable copies: tried everything, none readable, so no archived copy
+  const c = await lookupArchive(ATD, archive({ ...index, [copy(caps[2], ATD)]: down, [copy(caps[1], ATD)]: { body: 'not a feed' }, [copy(caps[0], ATD)]: { status: 404, body: 'gone' } }));
+  assert.equal(c.reason, 'none');
+  assert.ok(c.message.startsWith(NOT_FOUND));
+  noCode(c.message);
 });

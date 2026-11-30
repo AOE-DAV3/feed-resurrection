@@ -10,7 +10,7 @@ export const UNREACHABLE = 'The archive could not be reached.';
 
 /** The CDX query for every successful (200) capture of a feed address. */
 export const cdxQueryUrl = (feedUrl) =>
-  `${WAYBACK}/cdx/search/cdx?url=${encodeURIComponent(feedUrl)}&output=json&fl=timestamp,original,statuscode&filter=statuscode:200`;
+  `${WAYBACK}/cdx/search/cdx?url=${encodeURIComponent(feedUrl)}&output=json&fl=timestamp,original,statuscode&filter=statuscode:200&limit=-3`;
 
 /** CDX JSON (a header row, then one row per capture, oldest first) -> captures, newest first. */
 export function capturesFrom(rows) {
@@ -55,9 +55,13 @@ export async function lookupArchive(input, { fetchImpl = globalThis.fetch, timeo
   try { captures = capturesFrom(JSON.parse(index.text)); } catch { return unreachable; }
   if (!captures.length) return none();
 
-  for (const c of captures.slice(0, tries)) {
+  // A capture that can't be fetched or read doesn't end the lookup: the next older one is tried.
+  // Only when every try failed on the network is the archive "unreachable".
+  const tried = captures.slice(0, tries);
+  let networkFailures = 0;
+  for (const c of tried) {
     let copy;
-    try { copy = await get(archivedUrl(c.timestamp, c.original, { raw: true }), fetchImpl, timeoutMs); } catch { return unreachable; }
+    try { copy = await get(archivedUrl(c.timestamp, c.original, { raw: true }), fetchImpl, timeoutMs); } catch { networkFailures++; continue; }
     if (!copy.ok) continue;
     let feed;
     try { feed = parseFeed(copy.text, url); } catch { continue; }
@@ -65,5 +69,6 @@ export async function lookupArchive(input, { fetchImpl = globalThis.fetch, timeo
     feed.items = [...feed.items].sort((a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity));
     return { ok: true, url, feed, timestamp: c.timestamp, capturedAt: timestampMs(c.timestamp), archivedFeedUrl: archivedUrl(c.timestamp, c.original), xml: copy.text };
   }
+  if (networkFailures === tried.length) return unreachable;
   return none(' The archive has copies of that address, but none of them is a feed that can be read.');
 }
