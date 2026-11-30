@@ -5,12 +5,15 @@ import { assessAll, DAY } from './health.js';
 
 const long = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const toMs = (d) => (typeof d === 'number' ? d : Date.parse(d));
+const toMs = (d) => (typeof d === 'number' ? d : d instanceof Date ? d.getTime() : Date.parse(d));
+/** What a missing or impossible date is shown as. */
+export const UNDATED = 'undated';
+const isDate = (d) => d !== null && d !== undefined && d !== '' && Number.isFinite(toMs(d)) && Number.isFinite(new Date(toMs(d)).getTime());
 
 /** "31 December 2013". Dates are shown in UTC, so a post's day is the same everywhere. */
-export const longDate = (d) => long.format(new Date(toMs(d)));
+export const longDate = (d) => (isDate(d) ? long.format(new Date(toMs(d))) : UNDATED);
 /** "May 2017". */
-export const monthYear = (d) => month.format(new Date(toMs(d)));
+export const monthYear = (d) => (isDate(d) ? month.format(new Date(toMs(d))) : UNDATED);
 
 /**
  * The bundled vault (app/data/vault.json) -> { capturedAt, source, feeds }. Each feed keeps the vault's
@@ -43,6 +46,7 @@ const WHAT = { news: 'a news feed', blog: 'a blog', podcast: 'a podcast', newsle
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function newestThen(days) {
+  if (!Number.isFinite(days)) return 'Its newest post has no date.';
   if (days < 1) return 'Its newest post was from that same day.';
   if (days < 365) return `Its newest post was ${plural(days, 'day')} old then.`;
   return `Its newest post was about ${plural(Math.floor(days / 365.25), 'year')} old then.`;
