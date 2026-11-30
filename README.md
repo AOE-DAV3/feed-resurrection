@@ -17,7 +17,7 @@ npm run icons        # redraw extension/icons/*.png
 python3 -m http.server 8000   # then open http://localhost:8000/demo/
 ```
 
-Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose **Load unpacked**, and pick the folder that has `manifest.json` directly inside it: `feed-resurrection/` from the zip (`npm run build` makes it).
+Install the extension: `chrome://extensions` (or `edge://extensions`), turn on Developer mode, choose Load unpacked, and pick the folder that has `manifest.json` directly inside it: `feed-resurrection/` from the zip (`npm run build` makes it).
 
 The demo imports the extension's own code (`../extension/lib/`), so publish the repository root, not just `demo/`. The workflow in `.github/workflows/pages.yml` does this, and it captures fresh snapshots before every deploy and once a day.
 
@@ -48,17 +48,17 @@ npm run test:web     # the web reader's suite
 
 ## What's in the reader
 
-- **Saved for later** (`s`, or the button on an article): a Saved view, most recently saved first, readable offline. Your saved list syncs, encrypted, and a computer that hasn't downloaded a saved article still lists it with its title and link.
-- **Folders**: "Manage folders" in the sidebar creates, renames and deletes them; a feed's page has a folder menu. Each folder shows its unread count and can be opened on its own or collapsed. Feeds without a folder are under Unfiled.
-- **Read full article** (`f`): for feeds that publish only an excerpt, fetches the article's page directly from the site (no cookies, no proxy, no scripts run) and shows just the article. If it can't, it says why and keeps the excerpt. The full text is kept for offline reading and search.
-- **Starter feeds** ("Browse feeds"): 24 well-known public feeds in six topics, added with one click. Each address was checked from GitHub's network before listing; a weekly workflow re-checks them.
-- **Reading time** on each article ("4 min read"), of the text the reader shows. Podcasts don't get one.
-- **Copy link** (`c`) and, where the browser has one, **Share…**.
-- **Search** (`/` in the reader) looks at the titles and text of every saved article in every feed, offline. Case, accents and curly quotes don't matter; "quoted words" match as a phrase.
-- **Feed health** (sidebar link, or the popup) scores every feed you follow and shows how each score has changed.
-- **Export feeds (OPML)** in the sidebar saves every feed, its folder and its kind.
-- **Theme**: Match system, Light or Dark, in the sidebar, popup or settings.
-- **Keyboard**: press `?` in the reader for the full list. Single-letter shortcuts can be switched off there.
+- Saved for later (`s`, or the button on an article): a Saved view, most recently saved first, readable offline. Your saved list syncs, encrypted, and a computer that hasn't downloaded a saved article still lists it with its title and link.
+- Folders: "Manage folders" in the sidebar creates, renames and deletes them; a feed's page has a folder menu. Each folder shows its unread count and can be opened on its own or collapsed. Feeds without a folder are under Unfiled.
+- Read full article (`f`): for feeds that publish only an excerpt, fetches the article's page directly from the site (no cookies, no proxy, no scripts run) and shows just the article. If it can't, it says why and keeps the excerpt. The full text is kept for offline reading and search.
+- Starter feeds ("Browse feeds"): 24 well-known public feeds in six topics, added with one click. Each address was checked from GitHub's network before listing; a weekly workflow re-checks them.
+- Reading time on each article ("4 min read"), of the text the reader shows. Podcasts don't get one.
+- Copy link (`c`) and, where the browser has one, Share….
+- Search (`/` in the reader) looks at the titles and text of every saved article in every feed, offline. Case, accents and curly quotes don't matter; "quoted words" match as a phrase.
+- Feed health (sidebar link, or the popup) scores every feed you follow and shows how each score has changed.
+- Export feeds (OPML) in the sidebar saves every feed, its folder and its kind.
+- Theme: Match system, Light or Dark, in the sidebar, popup or settings.
+- Keyboard: press `?` in the reader for the full list. Single-letter shortcuts can be switched off there.
 
 ## Limits worth knowing
 
