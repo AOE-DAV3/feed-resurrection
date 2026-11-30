@@ -26,6 +26,12 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 - **Starter feeds** (round 4): 24 public feeds in six topics (News, Technology, Science, Design, Ideas & essays, Podcasts), each added with one click. Every address was checked from GitHub's network before listing.
 - **Reading time** (round 4) in the list and the article view, and **Copy link / Share…** (round 4).
 
+**The web app** (`app/`, rounds 5–7):
+
+- The reader as a static page on GitHub Pages: the checker, a merged newest-first timeline, a health radar, a five-minute daily edition, a read-later vault, and a passphrase-encrypted `.resurrect` export file. It shares the extension's logic from `core/`, byte for byte.
+- **The Graveyard** (round 6): five dead blogs — AllThingsD, Gawker, The Toast, The Awl, The Hairpin — brought back from the Wayback Machine. Each has an autopsy report (when it died, what its last post was) and a resurrection certificate, and its last ten posts are readable again. The web app reads them from a bundled vault of real archived posts; the extension can also look a dead feed up live in the archive.
+- **Ghost Radio** (round 7): a Listen button reads today's edition, or one open article, aloud in the browser's own voice (Web Speech API). Play, pause, stop and speed. Nothing is sent anywhere.
+
 **The demo page** (`demo/`, a static page on GitHub Pages):
 
 - The sections run in the brief's order: the problem, the checker, the dead readers, the same story two ways, the video, install.
@@ -42,6 +48,7 @@ Feed Resurrection is a private RSS reader for Chrome and Edge, plus a one-page d
 3. **Rounds 2 and 3 ran one feature at a time.** At the user's instruction, each feature was built, then the full suite was run from scratch, and every failure was fixed before the next feature started.
 4. **Measure, then fix.** In round 3 the dark-mode, accessibility and performance work each started with an audit or measurement in real Chromium, and the fixes were checked by running the same audit again.
 5. **Use the network that exists.** The sandbox can't reach the internet, so in round 4 the starter feeds and the full-text extractor were checked on GitHub Actions. A branch (`verify-directory`, deleted afterwards) ran only the check, never the site deploy. Kiro read each run's log, fixed what real pages showed, and pushed again: eight runs in all.
+6. **Rounds 5–8 followed the same one-feature-at-a-time rule**, with the full suite run after each feature. Round 5 moved the shared logic into `core/` and built the web app; round 6 added the Wayback necromancy engine; round 7 added Ghost Radio; round 8 fixed two bugs found by loading the extension in a real browser.
 
 The code was written in the session from the brief. The QR encoder was written from the QR Code standard's description and checked against the worked example in that standard.
 
@@ -56,8 +63,12 @@ The code was written in the session from the brief. The QR encoder was written f
   | Round 2 | 25.76 |
   | Round 3 | 54.57 (elapsed time 39m 23s) |
   | Round 4 | 61.52 (elapsed time 37m 7s) |
-  | **Total** | **158.74** |
-- **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit.
+  | Round 5 (web shell, Layer 1) | 20.95 |
+  | Round 6 (Wayback necromancy, Layer 2) | 17.48 |
+  | Round 7 (Ghost Radio, Layer 3) | 8.03 |
+  | Round 8 (extension bug fixes) | 8.62 |
+  | **Total** | **213.82** |
+- **Commits:** `5d8c26d` (first build, 45 files), `bc41fb3` (root redirect and video fix), `d0897c1` (round 2), `5e32156` (round 3), `b9c761b` (round 3 credits). Round 4 is pushed as a further commit. Rounds 5–8 pushed the web shell, the necromancy engine, Ghost Radio and the two extension fixes; the current head is `427ebe3`.
 - **GitHub:** creating the repository through the API failed with HTTP 403, because the connection could read but not create. The user created `AOE-DAV3/feed-resurrection`, and `git push` then worked.
 
 ### Test runs and results
@@ -87,10 +98,14 @@ The code was written in the session from the brief. The QR encoder was written f
 | Round 4, 4 starter feeds | 193 tests: 192 passed, 1 failed (old welcome text); 199 passed; with the append() guard: 200 passed, 0 failed |
 | Round 4, 5 reading time | 207 tests: 205 passed, 2 failed (miscounted expectations); 207 passed, 0 failed |
 | Round 4, 6 share | 211 passed, 0 failed |
+| Round 5 (web shell) | 248 passed, 0 failed (211 extension + 37 web) |
+| Round 6 (Wayback necromancy) | 266 passed, 0 failed (216 extension + 50 web) |
+| Round 7 (Ghost Radio) | 281 passed, 0 failed (216 extension + 65 web) |
+| Round 8 (extension fixes) | 287 passed, 0 failed (222 extension + 65 web) |
 
 The 1a and 1b rows interleave. The unread-sync change and the QR encoder were both written before the one-feature-at-a-time rule arrived. From that point the rule was applied: 1a was finished and green, then 1b's two-device tests were run, and so on. The 4 hung tests were caused by the test double, not the extension (see below).
 
-The final suite has 211 tests in 24 files. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files; round 4 added saved articles, folders, full text, the directory, reading time and sharing. `npm run lint` reports no errors.
+The final suite has 287 tests: 222 in the extension and 65 in the web app. Round 3 added the search, dashboard, OPML export, theme, accessibility and performance files; round 4 added saved articles, folders, full text, the directory, reading time and sharing; rounds 5–8 added the web shell, the Wayback necromancy engine, Ghost Radio and the extension bug fixes. `npm run lint` reports no errors.
 
 Several of the round 3 first-run failures were the tests' own mistakes (a wrong expected value, a test that reopened a database at an older version) and were corrected in the test. The real defects they found are listed below.
 
@@ -166,13 +181,9 @@ Updating from the old storage layout is a one-time migration. It took 2.3 s for 
 
 ## What is still open
 
-- **The demo video.** `demo/demo-video.mp4` hasn't been made. The page shows the written fallback until it is added.
+- **The demo video.** Made (v2, 2 minutes 25 seconds, published on YouTube 30 November 2026) but the file has not been committed to `demo/` yet.
 - **A screen-reader pass.** Keyboard use and the accessibility tree were checked, but no real screen reader (NVDA, JAWS or VoiceOver) was used.
 - **Full text and starter feeds from a home connection.** Both were checked from GitHub's servers, which some sites block. They haven't been tried from an ordinary browser on a home connection.
-- **A real-browser extension test.** The extension hasn't been loaded unpacked in a real Chrome or Edge. These parts depend on being a real extension and have only been checked against test doubles:
-  - the service worker and hourly alarm,
-  - cross-site fetching through `host_permissions`,
-  - real `chrome.storage.sync` between two signed-in profiles,
-  - real system notifications.
+- **A real-browser extension test.** Done: the extension was loaded unpacked in real Chrome 158 on 29 November 2026. That found two real bugs — a pairing-code adopt dead-end and a literal "null" in the Graveyard — both fixed and re-tested in real Chrome profiles. Still not tested from a real browser: live BBC and archive lookups (the sandbox proxy blocks them) and real Chrome Sync.
 - **A real camera scan.** The sandbox browser has no `BarcodeDetector` and no camera, so scanning a pairing QR with a webcam is untested.
-- **Snapshots in the repository.** The committed `demo/data/snapshots.js` is still labelled placeholder data. The live site uses real snapshots captured by CI at deploy time, and the sandbox couldn't reach the feeds to capture them.
+- **Snapshots in the repository.** Fixed in round 5: the committed snapshots are real captures (BBC 20 items, The Verge 10, Wait But Why 10), not placeholder data.
