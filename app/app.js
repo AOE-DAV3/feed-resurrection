@@ -476,7 +476,7 @@ function renderGraveyard() {
   const list = clear($('graveyard-list'));
   if (graveyardLoading) { note.textContent = 'Loading the saved copies of dead feeds…'; return; }
   if (!graveyard) { note.textContent = "The saved copies of dead feeds couldn't be loaded, so the graveyard is empty this time."; return; }
-  note.textContent = `Blogs that stopped publishing, readable again. Their feeds were saved from the Wayback Machine (web.archive.org) and are bundled with this page: this collection was put together on ${longDate(graveyard.capturedAt)}. Nothing here is fetched from the archive while you read.`;
+  note.textContent = `Blogs that stopped publishing, readable again. Their feeds were saved from the Wayback Machine (web.archive.org) and are bundled with this page: this collection was put together on ${longDate(graveyard.capturedAt)}. Nothing here is fetched from the archive while you read, unless you click 'Open the archived copy' or 'Archived feed'.`;
   const byDeath = [...graveyard.feeds].sort((a, b) => a.deathYear - b.deathYear || a.name.localeCompare(b.name));
   list.append(...byDeath.map((f) => el('li', { class: 'grave' },
     el('h3', {}, f.name, ' ', badge()),

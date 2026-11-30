@@ -52,6 +52,7 @@ test('graveyard: the web app lists the five dead feeds with the year each died a
   assert.match(note, /saved from the Wayback Machine/);
   assert.match(note, /bundled with this page/);
   assert.match(note, /29 November 2026/);
+  assert.match(note, /Nothing here is fetched from the archive while you read, unless you click 'Open the archived copy' or 'Archived feed'\.$/);
 });
 
 test('graveyard: the web app never asks the archive, and never says it does (code, page text or test names)', async () => {
