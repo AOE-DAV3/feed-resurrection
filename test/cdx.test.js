@@ -194,3 +194,20 @@ test('cdx lookup (archive stubbed): a network error on one capture moves on to t
   assert.ok(c.message.startsWith(NOT_FOUND));
   noCode(c.message);
 });
+
+test('extension graveyard: an empty looked-up feed does not crash rebuild or the list', async () => {
+  const empty = { url: 'https://empty.example/feed', capturedAt: 1621157654000, archivedFeedUrl: 'https://web.archive.org/web/20210516093414/https://empty.example/feed', xml: '<rss><channel><title>Empty</title></channel></rss>' };
+  assert.equal(rebuild(empty), null, 'no posts: nothing to rebuild, and no crash');
+  const vault = loadVault(raw);
+  const good = { url: ATD, capturedAt: 1621157654000, archivedFeedUrl: 'https://web.archive.org/web/20210516093414/http://allthingsd.com/feed/', xml: atdXml };
+  const list = combine(vault, [empty, good]);
+  assert.equal(list.length, 5, 'the empty feed is left out, the rest are listed');
+  assert.ok(!list.some((f) => f.key === 'empty.example/feed'));
+  const store = new Map();
+  const storage = { get: async (k) => ({ [k]: store.get(k) }), set: async (o) => { for (const [k, v] of Object.entries(o)) store.set(k, v); } };
+  const served = async () => ({ ok: true, json: async () => JSON.parse(vaultText) });
+  store.set('resurrected', [empty]);
+  const shown = await listDeadFeeds({ storage, fetchImpl: served });
+  assert.equal(shown.feeds.length, 5);
+  assert.equal(shown.error, '');
+});

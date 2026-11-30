@@ -4,7 +4,7 @@
 import { loadVault, articleArchiveUrl } from './wayback.js';
 import { parseFeed } from './feed.js';
 import { guessKind } from './health.js';
-import { lookupArchive } from './cdx.js';
+import { lookupArchive, NOT_FOUND } from './cdx.js';
 
 const KEY = 'resurrected';
 const MAX_KEPT = 25;
@@ -12,9 +12,10 @@ const MAX_KEPT = 25;
 /** One key per feed address, whatever its scheme, www., default port or trailing slash. */
 export const deadKey = (u) => String(u).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/:(80|443)(?=\/|$)/, '').replace(/\/+$/, '');
 
-/** A stored lookup -> a dead feed with the same fields as a vault feed. Death year unknown. */
+/** A stored lookup -> a dead feed with the same fields as a vault feed. Death year unknown. Null if it has no posts. */
 export function rebuild(saved) {
   const parsed = parseFeed(saved.xml, saved.url);
+  if (!parsed.items.length) return null; // nothing to read: never reach for a newest post that isn't there
   parsed.items = [...parsed.items].sort((a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity));
   const top = parsed.items[0];
   let host = saved.url;
@@ -38,7 +39,7 @@ export function combine(vault, stored = []) {
   for (const s of stored) {
     let f;
     try { f = rebuild(s); } catch { continue; }
-    if (!f.parsed.items.length) continue;
+    if (!f) continue;
     const key = deadKey(f.url);
     const i = out.findIndex((x) => x.key === key);
     if (i >= 0) out[i] = { ...merge(out[i], f), key };
@@ -74,6 +75,7 @@ export async function resurrect(input, { storage = globalThis.chrome?.storage?.l
   stored.unshift(saved);
   await storage?.set({ [KEY]: stored.slice(0, MAX_KEPT) });
   const feed = combine(vault, [saved]).find((f) => f.key === deadKey(r.url));
+  if (!feed) return { ok: false, reason: 'none', message: NOT_FOUND };
   return { ok: true, feed };
 }
 
